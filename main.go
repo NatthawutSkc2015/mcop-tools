@@ -1,0 +1,203 @@
+// mcop-migrate-ui: หน้าเว็บ local กดรัน `go run . db <status|migrate|rollback|seed>` ของ mcop-service-*
+// ด้วยโค้ดจาก origin/<branch> + ไฟล์ .env.<env> ของ repo นั้น
+// โดยใช้ git worktree ชั่วคราว จึงไม่ switch branch หรือแตะไฟล์ที่กำลังแก้อยู่
+//
+//	go run .                 # root = .. , เปิด http://127.0.0.1:7788
+//	go run . -root ~/x/Grit
+package main
+
+import (
+	_ "embed"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"slices"
+	"strings"
+)
+
+//go:embed index.html
+var page []byte
+
+var (
+	root     = flag.String("root", "..", "โฟลเดอร์ที่มี service repos")
+	addr     = flag.String("addr", "127.0.0.1:7788", "listen address (local เท่านั้น)")
+	envRe    = regexp.MustCompile(`^[a-z0-9]+$`)
+	branchRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]*$`)
+	cmds     = []string{"status", "migrate", "rollback", "seed"}
+	sslEnvs  = []string{"sctp", "fscp"}                   // DB ที่บังคับ SSL
+	keepEnv  = []string{"PATH", "HOME", "USER", "TMPDIR", // unix
+		"SYSTEMROOT", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "TEMP", "TMP", "PATHEXT", "COMSPEC"} // windows
+)
+
+// sslOverride: ทุก branch ของ service hardcode sslmode=disable แต่ถ้ามี DATABASE_SQL__DSN จะใช้ค่านั้นแทน
+// pgx เติม host/user/password จาก PG* ที่ godotenv โหลดให้ (${X} = ค่าจากบรรทัดก่อนหน้าในไฟล์ ไม่ต้อง escape password)
+// ponytail: ผูกกับ godotenv + pgx ของ service เลิกใช้เมื่อ service อ่าน sslmode จาก env ได้เอง
+const sslOverride = `
+DATABASE_SQL__DSN='sslmode=require TimeZone=Asia/Bangkok'
+PGHOST=${DATABASE_SQL__HOST}
+PGPORT=${DATABASE_SQL__PORT}
+PGDATABASE=${DATABASE_SQL__DATABASE}
+PGUSER=${DATABASE_SQL__USERNAME}
+PGPASSWORD=${DATABASE_SQL__PASSWORD}
+`
+
+type repo struct {
+	Name string   `json:"name"`
+	Envs []string `json:"envs"`
+	Seed bool     `json:"seed"` // มี database/seeders (event/member/noti ไม่มีคำสั่ง db seed)
+}
+
+// repos: โฟลเดอร์ใน root ที่เป็น git repo และมี database/migrations พร้อม env จากไฟล์ .env.<env>
+func repos() []repo {
+	out := []repo{}
+	dirs, _ := os.ReadDir(*root)
+	for _, d := range dirs {
+		dir := filepath.Join(*root, d.Name())
+		if !exists(filepath.Join(dir, ".git")) || !exists(filepath.Join(dir, "database", "migrations")) {
+			continue
+		}
+		r := repo{Name: d.Name(), Envs: []string{}, Seed: exists(filepath.Join(dir, "database", "seeders"))}
+		files, _ := filepath.Glob(filepath.Join(dir, ".env.*"))
+		for _, f := range files {
+			if e := strings.TrimPrefix(filepath.Base(f), ".env."); envRe.MatchString(e) && e != "example" {
+				r.Envs = append(r.Envs, e)
+			}
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+func exists(p string) bool { _, err := os.Stat(p); return err == nil }
+
+func validBranch(b string) bool { return branchRe.MatchString(b) && !strings.Contains(b, "..") }
+
+// cleanEnv: ส่งให้ service แค่ env ที่ go ต้องใช้ ค่า DB จึงมาจาก .env.<env> เท่านั้น
+// (godotenv ไม่ทับค่าที่ export ไว้ใน shell เลยต้องตัดออก กันยิงผิด DB)
+func cleanEnv() (env []string) {
+	for _, kv := range os.Environ() {
+		k, _, _ := strings.Cut(kv, "=")
+		if slices.Contains(keepEnv, strings.ToUpper(k)) || strings.HasPrefix(k, "GO") { // windows ใช้ "Path"
+			env = append(env, kv)
+		}
+	}
+	return env
+}
+
+func migrate(out io.Writer, dir, env, branch, cmd string) error {
+	sh := func(dir string, env []string, name string, args ...string) error {
+		fmt.Fprintf(out, "\n$ %s %s\n", name, strings.Join(args, " "))
+		c := exec.Command(name, args...)
+		c.Dir, c.Env, c.Stdout, c.Stderr = dir, env, out, out
+		return c.Run()
+	}
+	data, err := os.ReadFile(filepath.Join(dir, ".env."+env))
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "→ %s  .env.%s  origin/%s  db %s\n", filepath.Base(dir), env, branch, cmd)
+	for l := range strings.SplitSeq(string(data), "\n") {
+		if k, _, _ := strings.Cut(l, "="); k == "DATABASE_SQL__HOST" || k == "DATABASE_SQL__PORT" || k == "DATABASE_SQL__DATABASE" {
+			fmt.Fprintln(out, "→", strings.TrimSpace(l))
+		}
+	}
+	if slices.Contains(sslEnvs, env) {
+		data = append(data, sslOverride...)
+		fmt.Fprintln(out, "→ sslmode=require")
+	}
+	tmp, err := os.MkdirTemp("", "mcop-migrate-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(tmp)
+	if err := sh(dir, nil, "git", "fetch", "origin", branch); err != nil {
+		return err
+	}
+	if err := sh(dir, nil, "git", "worktree", "add", "--detach", tmp, "origin/"+branch); err != nil {
+		return err
+	}
+	defer sh(dir, nil, "git", "worktree", "remove", "--force", tmp)
+	if err := os.WriteFile(filepath.Join(tmp, ".env"), data, 0o600); err != nil {
+		return err
+	}
+	args := []string{"run", ".", "db", cmd}
+	// seed ใช้ชุดตาม env (เช่น db seed sctp) เมื่อ branch นั้นมีไฟล์ *_<env>_data.sql ไม่งั้นใช้ไฟล์กลาง
+	// (meeting/storage ไม่รับชื่อชุด และไม่มีไฟล์ชุด จึงไม่โดนส่งไป)
+	if m, _ := filepath.Glob(filepath.Join(tmp, "database", "seeders", "*_"+env+"_data.sql")); cmd == "seed" && len(m) > 0 {
+		args = append(args, env)
+	}
+	return sh(tmp, cleanEnv(), "go", args...)
+}
+
+// flusher: stream log ไปที่ browser และไม่คืน error ตอนปิดแท็บ
+// ไม่งั้น pipe ปิดแล้ว service โดน SIGPIPE ตายกลาง migration
+type flusher struct{ w http.ResponseWriter }
+
+func (f *flusher) Write(p []byte) (int, error) {
+	f.w.Write(p)
+	http.NewResponseController(f.w).Flush()
+	return len(p), nil
+}
+
+func run(w http.ResponseWriter, r *http.Request) {
+	var req struct{ Repo, Env, Branch, Cmd string }
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	list := repos()
+	i := slices.IndexFunc(list, func(x repo) bool { return x.Name == req.Repo })
+	if i < 0 || !slices.Contains(list[i].Envs, req.Env) || !slices.Contains(cmds, req.Cmd) || !validBranch(req.Branch) ||
+		req.Cmd == "seed" && !list[i].Seed {
+		http.Error(w, "repo/env/branch/cmd ไม่ถูกต้อง", http.StatusBadRequest)
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	out := io.MultiWriter(os.Stdout, &flusher{w}) // terminal เก็บ log ไว้ด้วยเผื่อปิดแท็บ
+	if err := migrate(out, filepath.Join(*root, req.Repo), req.Env, req.Branch, req.Cmd); err != nil {
+		fmt.Fprintf(out, "\n✘ %v\n", err)
+		return
+	}
+	fmt.Fprintln(out, "\n✔ จบ  (คำสั่ง db ของ service คืน exit 0 แม้ error ให้ดู log ด้านบนด้วย)")
+}
+
+func main() {
+	flag.Parse()
+	*root, _ = filepath.Abs(*root)
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write(page)
+	})
+	mux.HandleFunc("GET /api/repos", func(w http.ResponseWriter, _ *http.Request) { json.NewEncoder(w).Encode(repos()) })
+	mux.HandleFunc("POST /api/run", run)
+	h := http.NewCrossOriginProtection().Handler(mux) // กันเว็บอื่นยิง POST มาที่ localhost
+
+	ln, err := net.Listen("tcp", *addr)
+	if err != nil {
+		log.Fatal(err)
+	}
+	url := "http://" + *addr
+	log.Printf("root=%s  →  %s", *root, url)
+	if runtime.GOOS == "windows" {
+		exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
+	} else {
+		exec.Command("open", url).Start() // macOS
+	}
+	log.Fatal(http.Serve(ln, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Host != *addr { // กัน DNS rebinding
+			http.Error(w, "ใช้ "+url, http.StatusForbidden)
+			return
+		}
+		h.ServeHTTP(w, r)
+	})))
+}

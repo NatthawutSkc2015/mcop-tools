@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MCOP Migrate</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #eef2f7; --card: #fff; --field: #f8fafc; --fg: #0f172a; --muted: #64748b;
+    --line: #e2e8f0; --line-strong: #cbd5e1;
+    --accent: #2563eb; --accent-hover: #1d4ed8; --accent-text: #2563eb; --accent-soft: rgb(37 99 235 / .12);
+    --prod: #c2410c; --prod-hover: #9a3412; --prod-text: #c2410c; --prod-soft: rgb(234 88 12 / .1);
+    --shadow: 0 1px 2px rgb(15 23 42 / .05), 0 12px 32px -8px rgb(15 23 42 / .12);
+    --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #090d15; --card: #111827; --field: #0b1120; --fg: #e5e7eb; --muted: #94a3b8;
+      --line: #1f2937; --line-strong: #334155;
+      --accent-text: #60a5fa; --accent-soft: rgb(96 165 250 / .14);
+      --prod-text: #fb923c; --prod-soft: rgb(251 146 60 / .12);
+      --shadow: 0 1px 2px rgb(0 0 0 / .4), 0 12px 32px -8px rgb(0 0 0 / .6);
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--fg); font: 16px/1.55 Sarabun, system-ui, sans-serif;
+    background: radial-gradient(900px 420px at 50% -160px, var(--accent-soft), transparent 70%), var(--bg);
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 16px 56px; display: grid; gap: 20px; }
+  :focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+  .ico { width: 18px; height: 18px; flex: none; }
+
+  /* header */
+  .head { display: flex; align-items: center; gap: 14px; }
+  .logo {
+    flex: none; width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; color: #fff;
+    background: linear-gradient(135deg, #3b82f6, #1d4ed8); box-shadow: 0 6px 16px -4px rgb(37 99 235 / .5);
+  }
+  .logo .ico { width: 24px; height: 24px; }
+  h1 { margin: 0; font-size: 1.5rem; line-height: 1.2; }
+  .sub { margin: 2px 0 0; color: var(--muted); font-size: .95rem; }
+  code { font-family: var(--mono); font-size: .85em; }
+
+  /* card + fields */
+  .card { display: grid; gap: 20px; padding: 22px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); }
+  .field { display: grid; gap: 6px; min-width: 0; }
+  .label { font-size: .875rem; font-weight: 600; }
+  .hint { font-size: .8rem; color: var(--muted); }
+  .row { display: grid; grid-template-columns: 170px 1fr; gap: 14px; }
+  .control {
+    width: 100%; height: 44px; padding: 0 14px; font: inherit; color: var(--fg);
+    background-color: var(--field); border: 1px solid var(--line-strong); border-radius: 10px;
+    transition: border-color .15s, box-shadow .15s, background-color .15s;
+  }
+  .control.mono { font-family: var(--mono); font-size: .9rem; }
+  .control::placeholder { color: var(--muted); opacity: .7; }
+  .control:hover:not(:disabled) { border-color: var(--muted); }
+  .control:focus { outline: none; border-color: var(--accent-text); background-color: var(--card); box-shadow: 0 0 0 4px var(--accent-soft); }
+  .control:disabled { opacity: .55; cursor: not-allowed; }
+  select.control {
+    appearance: none; padding-right: 42px; cursor: pointer; font-weight: 600;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 14px center;
+  }
+
+  /* env tiles */
+  .envs { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+  .env {
+    display: grid; gap: 2px; padding: 10px 12px; text-align: left; font: inherit; color: var(--fg); cursor: pointer;
+    background: var(--field); border: 1px solid var(--line-strong); border-radius: 12px;
+    transition: border-color .15s, background-color .15s, box-shadow .15s, transform .06s;
+  }
+  .env:hover:not(:disabled) { border-color: var(--accent-text); }
+  .env:active:not(:disabled) { transform: translateY(1px); }
+  .env[aria-pressed="true"] { border-color: var(--accent-text); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-text); }
+  .env.prod:hover:not(:disabled), .env.prod[aria-pressed="true"] { border-color: var(--prod-text); }
+  .env.prod[aria-pressed="true"] { background: var(--prod-soft); box-shadow: inset 0 0 0 1px var(--prod-text); }
+  .env:disabled { cursor: not-allowed; opacity: .45; background: transparent; border-style: dashed; }
+  .env .name { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+  .env .br { font: .72rem/1.3 var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tag { padding: 1px 6px; border-radius: 999px; font-size: .62rem; font-weight: 700; letter-spacing: .04em; color: var(--prod-text); background: var(--prod-soft); }
+
+  /* summary + actions */
+  .foot { display: grid; gap: 14px; padding-top: 20px; border-top: 1px solid var(--line); }
+  .summary {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 14px; font-size: .9rem; color: var(--muted);
+    background: var(--field); border: 1px solid var(--line); border-radius: 12px;
+  }
+  .summary.prod { background: var(--prod-soft); border-color: color-mix(in srgb, var(--prod-text) 40%, transparent); }
+  .chip { padding: 2px 8px; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: 6px; }
+  .warn { flex-basis: 100%; color: var(--prod-text); font-weight: 600; }
+  .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+
+  /* buttons */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 18px;
+    font: inherit; font-weight: 600; white-space: nowrap; color: var(--fg); cursor: pointer;
+    background: var(--card); border: 1px solid var(--line-strong); border-radius: 10px;
+    transition: background-color .15s, border-color .15s, transform .06s;
+  }
+  .btn:hover:not(:disabled) { background: var(--field); border-color: var(--muted); }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn.primary { color: #fff; background: var(--accent); border-color: var(--accent); box-shadow: 0 4px 12px -4px rgb(37 99 235 / .6); }
+  .btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn.primary.prod { background: var(--prod); border-color: var(--prod); box-shadow: 0 4px 12px -4px rgb(194 65 12 / .6); }
+  .btn.primary.prod:hover:not(:disabled) { background: var(--prod-hover); border-color: var(--prod-hover); }
+  .btn.danger { color: var(--prod-text); }
+  .btn.sm { height: 30px; padding: 0 10px; font-size: .8rem; font-weight: 500; }
+  .spin { display: none; width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
+  .busy .spin { display: inline-block; }
+  .busy .ico { display: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* terminal */
+  .term { color-scheme: dark; overflow: hidden; background: #0b1220; border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+  .term-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; background: #111a2e; border-bottom: 1px solid rgb(255 255 255 / .06); }
+  .dots { display: flex; gap: 6px; }
+  .dots i { width: 10px; height: 10px; border-radius: 50%; background: #ef4444; opacity: .8; }
+  .dots i:nth-child(2) { background: #f59e0b; }
+  .dots i:nth-child(3) { background: #22c55e; }
+  .term-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: .8rem var(--mono); color: #64748b; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: .75rem; font-weight: 600; color: #94a3b8; background: rgb(148 163 184 / .12); }
+  .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .badge.run { color: #60a5fa; background: rgb(96 165 250 / .14); }
+  .badge.run::before { animation: pulse 1s ease-in-out infinite; }
+  .badge.ok { color: #4ade80; background: rgb(74 222 128 / .12); }
+  .badge.err { color: #f87171; background: rgb(248 113 113 / .14); }
+  @keyframes pulse { 50% { opacity: .25; } }
+  .term .btn.sm { color: #cbd5e1; background: transparent; border-color: rgb(255 255 255 / .12); }
+  .term .btn.sm:hover:not(:disabled) { background: rgb(255 255 255 / .06); border-color: rgb(255 255 255 / .25); }
+  #log { min-height: 280px; max-height: 60vh; overflow: auto; padding: 14px 16px; color: #cbd5e1; font: 12.5px/1.6 var(--mono); white-space: pre-wrap; word-break: break-word; }
+  #log .cmd { margin-top: 6px; color: #93c5fd; font-weight: 600; }
+  #log .info { color: #67e8f9; }
+  #log .ok { color: #4ade80; }
+  #log .warn { color: #fbbf24; }
+  #log .err { color: #f87171; }
+  #log .dim { color: #64748b; }
+
+  /* confirm dialog */
+  dialog {
+    width: min(440px, calc(100vw - 32px)); padding: 0; color: var(--fg);
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 24px 64px -12px rgb(0 0 0 / .45);
+  }
+  dialog[open] { animation: pop .14s ease-out; }
+  @keyframes pop { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+  dialog::backdrop { background: rgb(15 23 42 / .55); backdrop-filter: blur(3px); }
+  dialog form { display: grid; gap: 16px; padding: 22px; }
+  dialog h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.2rem; }
+  dialog.prod h2 { color: var(--prod-text); }
+  dialog dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; padding: 12px 14px; font-size: .9rem; background: var(--field); border: 1px solid var(--line); border-radius: 12px; }
+  dialog dt { color: var(--muted); }
+  dialog dd { margin: 0; font-family: var(--mono); font-weight: 600; word-break: break-all; }
+  .dlg-actions { display: flex; flex-direction: row-reverse; gap: 10px; } /* ปุ่ม OK อยู่ก่อนใน DOM = ปุ่ม default ตอนกด Enter */
+
+  @media (max-width: 560px) {
+    main { padding-top: 24px; }
+    .row { grid-template-columns: 1fr; }
+    .actions .btn { flex: 1; padding: 0 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <header class="head">
+    <div class="logo">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
+    </div>
+    <div>
+      <h1>MCOP Migrate</h1>
+      <p class="sub">รัน <code>db status</code> / <code>db migrate</code> / <code>db rollback</code> / <code>db seed</code> จาก origin/&lt;branch&gt; + .env.&lt;env&gt; ใน worktree ชั่วคราว ไม่ต้อง switch branch</p>
+    </div>
+  </header>
+
+  <section class="card">
+    <label class="field">
+      <span class="label">Service</span>
+      <select id="repo" class="control"></select>
+    </label>
+
+    <div class="field">
+      <span class="label" id="env-label">Environment</span>
+      <div class="envs" id="envs" role="group" aria-labelledby="env-label"></div>
+    </div>
+
+    <div class="row">
+      <label class="field">
+        <span class="label">Version</span>
+        <input id="ver" class="control mono" placeholder="v0.3.2" autocomplete="off" spellcheck="false">
+        <span class="hint">ใช้กับ stg / uat / mig</span>
+      </label>
+      <label class="field">
+        <span class="label">Branch</span>
+        <input id="branch" class="control mono" placeholder="เลือก environment ก่อน" autocomplete="off" spellcheck="false">
+        <span class="hint">เติมให้อัตโนมัติ แก้เองได้</span>
+      </label>
+    </div>
+
+    <div class="foot">
+      <div class="summary" id="summary"></div>
+      <div class="actions">
+        <button id="status" type="button" class="btn">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+          <span class="spin" aria-hidden="true"></span>ดูสถานะ
+        </button>
+        <button id="rollback" type="button" class="btn danger" title="ย้อน migration group ล่าสุด 1 group">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+          <span class="spin" aria-hidden="true"></span>Rollback
+        </button>
+        <button id="seed" type="button" class="btn">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/></svg>
+          <span class="spin" aria-hidden="true"></span>Seed
+        </button>
+        <button id="migrate" type="button" class="btn primary">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+          <span class="spin" aria-hidden="true"></span><span id="migrate-label">Migrate</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <section class="term" aria-label="output">
+    <div class="term-head">
+      <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="term-title" id="term-title">output</span>
+      <span class="badge" id="badge">พร้อม</span>
+      <button id="copy" type="button" class="btn sm">คัดลอก</button>
+      <button id="clear" type="button" class="btn sm">ล้าง</button>
+    </div>
+    <div id="log" role="log" aria-live="polite"><div class="dim">เลือก service → environment → กดปุ่ม</div><div class="dim">env ที่กดไม่ได้ = ยังไม่มีไฟล์ .env.&lt;env&gt; ใน repo นั้น</div></div>
+  </section>
+</main>
+
+<dialog id="dlg" aria-labelledby="dlg-title">
+  <form method="dialog">
+    <h2>
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+      <span id="dlg-title"></span>
+    </h2>
+    <dl id="dlg-target"></dl>
+    <label class="field" id="dlg-confirm">
+      <span class="label">พิมพ์ <code id="dlg-env"></code> เพื่อยืนยัน</span>
+      <input id="dlg-input" class="control mono" autocomplete="off" spellcheck="false">
+    </label>
+    <div class="dlg-actions">
+      <button id="dlg-ok" value="ok" class="btn primary">Migrate</button>
+      <button value="cancel" class="btn">ยกเลิก</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+  const BRANCH = { dev: 'develop', stg: 'specs/{v}', uat: 'uat/{v}', mig: 'mig/{v}', sctp: 'main', fscp: 'main' };
+  const PROD = ['sctp', 'fscp'];
+  const $ = (id) => document.getElementById(id);
+  const save = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+  const load = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const short = (name) => name.replace(/^mcop-service-/, '');
+  const branchOf = (e) => BRANCH[e].replace('{v}', $('ver').value.trim());
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  let repos = [], env = '', running = '', partial = '', hasErr = false;
+
+  function render() {
+    const repo = $('repo').value, cur = repos.find((r) => r.name === repo), have = cur?.envs ?? [];
+    if (!have.includes(env)) env = '';
+    const prod = PROD.includes(env), branch = $('branch').value.trim();
+
+    $('envs').replaceChildren(...Object.keys(BRANCH).map((e) => {
+      const ok = have.includes(e), b = el('button', PROD.includes(e) ? 'env prod' : 'env'), name = el('span', 'name', e);
+      if (PROD.includes(e)) name.append(el('span', 'tag', 'PROD'));
+      b.type = 'button';
+      b.title = ok ? `.env.${e} → origin/${branchOf(e)}` : `ไม่พบไฟล์ .env.${e}`;
+      b.append(name, el('span', 'br', ok ? branchOf(e) : `ไม่มี .env.${e}`));
+      b.disabled = !!running || !ok;
+      b.setAttribute('aria-pressed', String(e === env));
+      b.onclick = () => { env = e; $('branch').value = branchOf(e); render(); };
+      return b;
+    }));
+
+    for (const id of ['repo', 'ver', 'branch', 'clear']) $(id).disabled = !!running;
+    for (const c of ['status', 'migrate', 'rollback', 'seed']) {
+      $(c).disabled = !!running || !env || !branch || (c === 'seed' && !cur?.seed);
+      $(c).classList.toggle('busy', running === c);
+    }
+    $('seed').title = cur?.seed ? 'รัน database/seeders' : 'service นี้ไม่มี database/seeders';
+    $('migrate').classList.toggle('prod', prod);
+    $('migrate-label').textContent = env ? `Migrate → ${env}` : 'Migrate';
+
+    $('summary').classList.toggle('prod', prod);
+    $('summary').replaceChildren(...(env
+      ? [el('span', null, 'จะรัน'), el('code', 'chip', short(repo)), el('code', 'chip', `.env.${env}`), el('code', 'chip', `origin/${branch || '?'}`),
+         ...(prod ? [el('span', 'warn', '⚠ Production: ต้องพิมพ์ชื่อ env ยืนยันก่อน migrate / rollback / seed')] : [])]
+      : [el('span', null, 'เลือก environment ด้านบน')]));
+  }
+
+  function badge(state, text) { $('badge').className = `badge ${state}`; $('badge').textContent = text; }
+
+  function line(text) {
+    const log = $('log'), stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 40;
+    const cls = /^\$ /.test(text) ? 'cmd'
+      : /^✘|\bERROR\b|^panic:|^fatal:|^error:/.test(text) ? 'err'
+      : /\bWARN\b/.test(text) ? 'warn'
+      : /^✔/.test(text) ? (hasErr ? 'dim' : 'ok')
+      : /^→/.test(text) ? 'info' : '';
+    if (cls === 'err') hasErr = true;
+    log.append(el('div', cls, text || ' '));
+    if (stick) log.scrollTop = log.scrollHeight;
+  }
+
+  function append(s) { // stream มาเป็น chunk ตัดเป็นบรรทัดก่อนค่อยใส่สี
+    const parts = (partial + s).split('\n');
+    partial = parts.pop();
+    parts.forEach((p) => line(p));
+  }
+
+  function ask(cmd, repo, branch) {
+    // rollback = down migration อาจลบตาราง/ข้อมูล จึงต้องพิมพ์ env ยืนยันทุก env
+    const d = $('dlg'), prod = PROD.includes(env), typed = prod || cmd === 'rollback', input = $('dlg-input'), ok = $('dlg-ok');
+    const Cmd = cmd[0].toUpperCase() + cmd.slice(1);
+    d.classList.toggle('prod', typed);
+    $('dlg-title').textContent = prod ? `${Cmd} Production (${env})` : `ยืนยัน ${Cmd}`;
+    $('dlg-target').replaceChildren(...[['service', short(repo)], ['env', `.env.${env}`], ['branch', `origin/${branch}`],
+      ['cmd', { rollback: 'db rollback (ย้อน group ล่าสุด)', seed: `db seed (ใช้ไฟล์ *_${env}_data.sql ถ้ามี ไม่งั้นไฟล์กลาง)` }[cmd] ?? `db ${cmd}`]]
+      .flatMap(([k, v]) => [el('dt', null, k), el('dd', null, v)]));
+    $('dlg-confirm').hidden = !typed;
+    $('dlg-env').textContent = env;
+    input.value = '';
+    input.oninput = () => { ok.disabled = input.value.trim() !== env; };
+    ok.textContent = Cmd;
+    ok.disabled = typed;
+    ok.classList.toggle('prod', typed);
+    d.returnValue = '';
+    d.showModal();
+    (typed ? input : ok).focus();
+    return new Promise((r) => d.addEventListener('close', () => r(d.returnValue === 'ok'), { once: true }));
+  }
+
+  async function run(cmd) {
+    const repo = $('repo').value, branch = $('branch').value.trim();
+    if (cmd !== 'status' && !(await ask(cmd, repo, branch))) return;
+    running = cmd; hasErr = false; partial = '';
+    render();
+    $('log').replaceChildren();
+    $('term-title').textContent = `db ${cmd} · ${short(repo)} · ${env}`;
+    badge('run', 'กำลังรัน…');
+    try {
+      const res = await fetch('/api/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ repo, env, branch, cmd }),
+      });
+      if (!res.ok) append(`✘ HTTP ${res.status}: `);
+      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+      for (let r; !(r = await reader.read()).done;) append(r.value);
+    } catch (e) { append(`\n✘ ${e}\n`); }
+    if (partial) { line(partial); partial = ''; }
+    running = '';
+    render();
+    badge(hasErr ? 'err' : 'ok', hasErr ? 'มี error ตรวจ log' : 'เสร็จ');
+  }
+
+  $('ver').value = load('ver') || 'v0.3.2';
+  $('ver').oninput = () => { save('ver', $('ver').value.trim()); if (env) $('branch').value = branchOf(env); render(); };
+  $('branch').oninput = render;
+  $('repo').onchange = () => { save('repo', $('repo').value); render(); };
+  $('status').onclick = () => run('status');
+  $('migrate').onclick = () => run('migrate');
+  $('rollback').onclick = () => run('rollback');
+  $('seed').onclick = () => run('seed');
+  $('clear').onclick = () => { $('log').replaceChildren(); $('term-title').textContent = 'output'; badge('', 'พร้อม'); };
+  $('copy').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText($('log').innerText);
+      $('copy').textContent = 'คัดลอกแล้ว ✓';
+      setTimeout(() => { $('copy').textContent = 'คัดลอก'; }, 1200);
+    } catch {}
+  };
+
+  fetch('/api/repos').then((r) => r.json()).then((list) => {
+    repos = list;
+    $('repo').replaceChildren(...repos.map((r) => new Option(short(r.name), r.name)));
+    if (repos.some((r) => r.name === load('repo'))) $('repo').value = load('repo');
+    if (!repos.length) line('✘ ไม่พบ service ที่มี database/migrations ใน root');
+    render();
+  }).catch((e) => line(`✘ โหลดรายชื่อ service ไม่ได้: ${e}`));
+</script>
+</body>
+</html>
