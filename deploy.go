@@ -10,6 +10,7 @@ package main
 // กดครั้งแรก (Plan ว่าง) = fetch แล้วคืนแผนให้ดู, กดยืนยัน = fetch ใหม่ แผนต้องตรงกับที่เห็นทุกตัวอักษรถึงจะลงมือ
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -317,7 +318,24 @@ type driftRow struct {
 	Behind   int      `json:"behind"`            // commit ใน upstream ที่ branch นี้ยังไม่มี
 	Ahead    int      `json:"ahead"`             // commit ที่มีเฉพาะ branch นี้
 	Pending  []string `json:"pending"`           // migration ใน upstream ที่ branch นี้ยังไม่มี
+	Seeds    []string `json:"seeds"`             // seed (.sql) ที่ upstream เพิ่ม/แก้/ลบ แต่ branch นี้ยังไม่มี
 	Last     string   `json:"last"`              // migration ล่าสุดของ branch นี้
+}
+
+var seedLabel = map[string]string{"A": "ใหม่", "M": "แก้", "D": "ลบ"}
+
+// seedDiff: seed ที่ upstream เปลี่ยนนับจากจุดแยกกับ branch (A...B) ไม่นับของที่ branch เปลี่ยนเอง
+// ponytail: ถ้า branch ได้ของเดียวกันมาด้วย cherry-pick จะยังนับว่าต่าง
+func seedDiff(dir, branch, upstream string) []string {
+	out := []string{}
+	s, _ := git(dir, "diff", "--name-status", "--no-renames",
+		"refs/remotes/origin/"+branch+"...refs/remotes/origin/"+upstream, "--", "database/seeders/*.sql")
+	for l := range strings.SplitSeq(s, "\n") {
+		if st, f, ok := strings.Cut(l, "\t"); ok {
+			out = append(out, cmp.Or(seedLabel[st], st)+" "+path.Base(f))
+		}
+	}
+	return out
 }
 
 // migs: migration ใน branch · key = เลข timestamp (ค่าเดียวกับ bun_migrations.name)
@@ -347,7 +365,7 @@ func drift(dir, ver string) []driftRow {
 		{"mig", "mig/" + ver, specs},
 		{"main", "main", "uat/" + ver},
 	} {
-		r := driftRow{Step: p[0], Branch: p[1], Upstream: p[2], Pending: []string{}}
+		r := driftRow{Step: p[0], Branch: p[1], Upstream: p[2], Pending: []string{}, Seeds: []string{}}
 		switch {
 		case tip(dir, r.Branch) == "":
 			r.Missing = r.Branch
@@ -369,6 +387,7 @@ func drift(dir, ver string) []driftRow {
 					}
 				}
 				slices.Sort(r.Pending)
+				r.Seeds = seedDiff(dir, r.Branch, r.Upstream)
 			}
 		}
 		rows = append(rows, r)

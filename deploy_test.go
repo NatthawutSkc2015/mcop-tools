@@ -100,10 +100,13 @@ func TestDeployFlow(t *testing.T) {
 	// drift: develop มี migration ที่ main ยังไม่มี, uat ยังไม่ได้ตัด
 	os.MkdirAll(filepath.Join(seed, "database", "migrations"), 0o755)
 	commit("database/migrations/20250101000000_init.up.sql")
+	os.MkdirAll(filepath.Join(seed, "database", "seeders"), 0o755)
+	commit("database/seeders/bank.sql")
 	must(seed, "push", "-q", "origin", "HEAD:develop")
 	must(svc, "fetch", "-q", "--prune", origin, "+refs/heads/*:refs/remotes/origin/*")
 	rows := drift(svc, "v1")
-	if stg := rows[1]; stg.Behind != 1 || stg.Ahead != 1 || len(stg.Pending) != 1 || stg.Pending[0] != "20250101000000_init" {
+	if stg := rows[1]; stg.Behind != 2 || stg.Ahead != 1 || len(stg.Pending) != 1 || stg.Pending[0] != "20250101000000_init" ||
+		len(stg.Seeds) != 1 || stg.Seeds[0] != "ใหม่ bank.sql" {
 		t.Fatalf("drift stg = %+v", stg)
 	}
 	if uat := rows[2]; uat.Missing != "uat/v1" {

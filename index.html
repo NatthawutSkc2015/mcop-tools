@@ -499,20 +499,23 @@
     running = ''; checked = rows ? `${repo}|${ver}` : ''; render();
     if (!rows) { $('drift').replaceChildren(el('div', 'd-behind', `✘ ${err}`)); return; }
     const td = (cls, text) => el('td', cls, text), table = el('table', 'dtable'), head = el('tr');
-    for (const h of ['env', 'branch ← ต้นทาง', 'โค้ดตามหลัง', 'migration ที่ยังไม่มี', 'migration ล่าสุด']) head.append(el('th', null, h));
+    for (const h of ['env', 'branch ← ต้นทาง', 'โค้ดตามหลัง', 'migration ที่ยังไม่มี', 'seed ที่ยังไม่มี', 'migration ล่าสุด']) head.append(el('th', null, h));
     table.append(head);
+    // files: ช่องรายการไฟล์ (- = เทียบไม่ได้, ✓ = ครบ, N ไฟล์ = กดดูรายชื่อ)
+    const files = (r, list) => {
+      if (r.missing) return td('d-miss', '-');
+      if (!list.length) return td('d-ok', '✓ ครบ');
+      const det = el('details'), cell = td('d-behind');
+      det.append(el('summary', null, `${list.length} ไฟล์`), el('div', 'mono', list.join('\n')));
+      cell.append(det);
+      return cell;
+    };
     for (const r of rows) {
       const code = r.missing ? td('d-miss', `ไม่มี ${r.missing}`) : td(r.behind ? 'd-behind' : 'd-ok', r.behind ? `${r.behind} commit` : '✓ ตรง');
       if (!r.missing && r.ahead) code.append(el('div', 'd-miss', `+${r.ahead} commit เฉพาะ branch นี้`));
-      let mig = td('d-miss', '-');
-      if (!r.missing && !r.pending.length) mig = td('d-ok', '✓ ครบ');
-      if (!r.missing && r.pending.length) {
-        const det = el('details');
-        det.append(el('summary', null, `${r.pending.length} ไฟล์`), el('div', 'mono', r.pending.join('\n')));
-        mig = td('d-behind'); mig.append(det);
-      }
       const tr = el('tr');
-      tr.append(td(null, r.step), td('mono', `${r.branch} ← ${r.upstream || 'db-migration'}`), code, mig, td('mono', r.last || '-'));
+      tr.append(td(null, r.step), td('mono', `${r.branch} ← ${r.upstream || 'db-migration'}`), code,
+        files(r, r.pending), files(r, r.seeds), td('mono', r.last || '-'));
       table.append(tr);
     }
     const wrap = el('div', 'dwrap');
