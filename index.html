@@ -204,7 +204,7 @@
   <section class="card" aria-labelledby="deploy-title">
     <div class="card-head">
       <h2 id="deploy-title">Deploy</h2>
-      <span class="hint">เลื่อนโค้ดข้าม branch ของ service ที่เลือก · ทุกปุ่มต้องยืนยันก่อนลงมือ</span>
+      <span class="hint">เลื่อนโค้ดข้าม branch ของ service ที่เลือก · กด "เช็ค" ก่อนถึงจะ deploy ได้ · ทุกปุ่มต้องยืนยันก่อนลงมือ</span>
     </div>
     <div class="row svc">
       <label class="field">
@@ -216,7 +216,6 @@
         <input id="dver" class="control mono" placeholder="v0.3.2" autocomplete="off" spellcheck="false">
       </label>
     </div>
-    <div class="steps" id="steps"></div>
     <div class="drift">
       <div class="drift-head">
         <span class="label">แต่ละ env ตามหลังต้นทางเท่าไร</span>
@@ -224,6 +223,7 @@
       </div>
       <div id="drift"></div>
     </div>
+    <div class="steps" id="steps"></div>
   </section>
 
   <section class="card" aria-labelledby="migrate-title">
@@ -323,6 +323,7 @@
     return e;
   };
   let repos = [], env = '', running = '', partial = '', hasErr = false;
+  let checked = ''; // "service|version" ที่กดเช็คแล้ว ปุ่ม deploy กดได้เฉพาะคู่นี้
 
   function render() {
     const repo = $('repo').value, cur = repos.find((r) => r.name === repo), have = cur?.envs ?? [];
@@ -355,7 +356,9 @@
       const b = el('button', 'btn step' + (running === `deploy-${s.id}` ? ' busy' : ''));
       b.type = 'button';
       b.append(el('span', 'spin'), el('span', null, s.name), el('span', 'br', s.br.replaceAll('{v}', dver || '?')));
-      b.disabled = !!running || !drepo || (s.id !== 'dev' && !dver);
+      const ok = checked === `${drepo}|${dver}`;
+      b.disabled = !!running || !drepo || !dver || !ok;
+      b.title = ok ? '' : 'กด "เช็ค" ด้านบนก่อน ถึงจะ deploy ได้';
       b.onclick = () => deploy(s);
       return b;
     }));
@@ -485,8 +488,10 @@
     });
     if (!go) return;
     await stream(`deploy-${s.id}`, `deploy ${s.name} · ${short(repo)}`, '/api/deploy', { ...body, plan: (await plan).text });
-    $('drift').replaceChildren(); // ตัวเลขเก่าไม่ตรงแล้ว
+    resetDrift(); // ตัวเลขเก่าไม่ตรงแล้ว ต้องเช็คใหม่ก่อน deploy ขั้นต่อไป
   }
+
+  function resetDrift() { checked = ''; $('drift').replaceChildren(); render(); }
 
   async function checkDrift() {
     const repo = $('drepo').value, ver = $('dver').value.trim();
@@ -496,7 +501,7 @@
       const res = await fetch('/api/drift', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ repo, ver }) });
       if (res.ok) rows = await res.json(); else err = (await res.text()).trim();
     } catch (e) { err = String(e); }
-    running = ''; render();
+    running = ''; checked = rows ? `${repo}|${ver}` : ''; render();
     if (!rows) { $('drift').replaceChildren(el('div', 'd-behind', `✘ ${err}`)); return; }
     const td = (cls, text) => el('td', cls, text), table = el('table', 'dtable'), head = el('tr');
     for (const h of ['env', 'branch ← ต้นทาง', 'โค้ดตามหลัง', 'migration ที่ยังไม่มี', 'migration ล่าสุด']) head.append(el('th', null, h));
@@ -529,8 +534,8 @@
   $('ver').value = load('ver') || 'v0.3.2';
   $('ver').oninput = () => { save('ver', $('ver').value.trim()); if (env) $('branch').value = branchOf(env); render(); };
   $('dver').value = load('dver') || $('ver').value;
-  $('dver').oninput = () => { save('dver', $('dver').value.trim()); $('drift').replaceChildren(); render(); };
-  $('drepo').onchange = () => { save('drepo', $('drepo').value); $('drift').replaceChildren(); render(); };
+  $('dver').oninput = () => { save('dver', $('dver').value.trim()); resetDrift(); };
+  $('drepo').onchange = () => { save('drepo', $('drepo').value); resetDrift(); };
   $('branch').oninput = render;
   $('repo').onchange = () => { save('repo', $('repo').value); render(); };
   $('drift-btn').onclick = checkDrift;
