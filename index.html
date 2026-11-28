@@ -392,13 +392,15 @@
   }
 
   // confirm: dialog กลาง · word = คำที่ต้องพิมพ์ยืนยัน ('' = กดปุ่มอย่างเดียว)
-  // plan = Promise ของ {text, done}: เปิด dialog ก่อนแล้วค่อยเติม ปุ่ม OK กดได้เมื่อแผนมาแล้ว
-  // done = อัปเดตล่าสุดแล้ว: ซ่อนปุ่ม OK เหลือปุ่มปิด · reject = โชว์ error กดได้แค่ยกเลิก
+  // plan = Promise ของ {text, done}: เปิด dialog ก่อนแล้วค่อยเติม ระหว่างรอซ่อนช่องพิมพ์ยืนยันกับปุ่ม OK
+  // done = อัปเดตล่าสุดแล้ว: เหลือปุ่มปิด · reject = โชว์ error เหลือปุ่มปิด
   let dlgSeq = 0;
   function confirm({ title, rows, word = '', okText, danger = false, plan = null }) {
-    const d = $('dlg'), input = $('dlg-input'), ok = $('dlg-ok'), pre = $('dlg-plan'), seq = ++dlgSeq;
-    let ready = !plan;
-    const check = () => { ok.disabled = !ready || input.value.trim() !== word; };
+    const d = $('dlg'), input = $('dlg-input'), ok = $('dlg-ok'), pre = $('dlg-plan'), cancel = $('dlg-cancel'), seq = ++dlgSeq;
+    const check = () => { ok.disabled = input.value.trim() !== word; };
+    // show: เปิดช่องพิมพ์ยืนยัน + ปุ่ม OK หลังได้แผนแล้ว (หรือทันทีถ้าไม่มีแผน)
+    const show = () => { $('dlg-confirm').hidden = !word; ok.hidden = false; check(); (word ? input : ok).focus(); };
+    const close = () => { cancel.textContent = 'ปิด'; cancel.focus(); };
     d.classList.toggle('prod', danger);
     d.classList.toggle('wide', !!plan);
     $('dlg-title').textContent = title;
@@ -406,30 +408,24 @@
     pre.hidden = !plan;
     pre.className = 'plan';
     pre.textContent = 'กำลังดึงแผนล่าสุดจาก origin…';
-    ok.hidden = false;
-    $('dlg-cancel').textContent = 'ยกเลิก';
-    plan?.then( // seq: กันแผนของ dialog ที่ปิดไปแล้วมาทับ dialog ใหม่
-      ({ text, done }) => {
-        if (seq !== dlgSeq) return;
-        pre.textContent = text; pre.scrollTop = 0;
-        if (done) {
-          pre.classList.add('done'); ok.hidden = true; $('dlg-confirm').hidden = true;
-          $('dlg-cancel').textContent = 'ปิด'; $('dlg-cancel').focus();
-          return;
-        }
-        ready = true; check();
-      },
-      (e) => { if (seq === dlgSeq) pre.textContent = `✘ ${e.message ?? e}`; });
-    $('dlg-confirm').hidden = !word;
+    $('dlg-confirm').hidden = ok.hidden = true;
     $('dlg-env').textContent = word;
     input.value = '';
     input.oninput = check;
     ok.textContent = okText;
     ok.classList.toggle('prod', danger);
-    check();
+    cancel.textContent = 'ยกเลิก';
     d.returnValue = '';
     d.showModal();
-    (word ? input : ok).focus();
+    cancel.focus();
+    if (!plan) show();
+    plan?.then( // seq: กันแผนของ dialog ที่ปิดไปแล้วมาทับ dialog ใหม่
+      ({ text, done }) => {
+        if (seq !== dlgSeq) return;
+        pre.textContent = text; pre.scrollTop = 0;
+        if (done) { pre.classList.add('done'); close(); } else show();
+      },
+      (e) => { if (seq === dlgSeq) { pre.textContent = `✘ ${e.message ?? e}`; close(); } });
     return new Promise((r) => d.addEventListener('close', () => r(d.returnValue === 'ok'), { once: true }));
   }
 
