@@ -53,6 +53,7 @@
   .label { font-size: .875rem; font-weight: 600; }
   .hint { font-size: .8rem; color: var(--muted); }
   .row { display: grid; grid-template-columns: 170px 1fr; gap: 14px; }
+  .row.svc { grid-template-columns: 1fr 170px; }
   .control {
     width: 100%; height: 44px; padding: 0 14px; font: inherit; color: var(--fg);
     background-color: var(--field); border: 1px solid var(--line-strong); border-radius: 10px;
@@ -182,7 +183,7 @@
 
   @media (max-width: 560px) {
     main { padding-top: 24px; }
-    .row { grid-template-columns: 1fr; }
+    .row, .row.svc { grid-template-columns: 1fr; }
     .actions .btn { flex: 1; padding: 0 12px; }
   }
   @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
@@ -203,7 +204,17 @@
   <section class="card" aria-labelledby="deploy-title">
     <div class="card-head">
       <h2 id="deploy-title">Deploy</h2>
-      <span class="hint">เลื่อนโค้ดข้าม branch · ใช้ Service / Version จากการ์ดด้านล่าง · ทุกปุ่มต้องยืนยันก่อนลงมือ</span>
+      <span class="hint">เลื่อนโค้ดข้าม branch ของ service ที่เลือก · ทุกปุ่มต้องยืนยันก่อนลงมือ</span>
+    </div>
+    <div class="row svc">
+      <label class="field">
+        <span class="label">Service</span>
+        <select id="drepo" class="control"></select>
+      </label>
+      <label class="field">
+        <span class="label">Version</span>
+        <input id="dver" class="control mono" placeholder="v0.3.2" autocomplete="off" spellcheck="false">
+      </label>
     </div>
     <div class="steps" id="steps"></div>
     <div class="drift">
@@ -330,7 +341,7 @@
       return b;
     }));
 
-    for (const id of ['repo', 'ver', 'branch', 'clear']) $(id).disabled = !!running;
+    for (const id of ['repo', 'ver', 'branch', 'clear', 'drepo', 'dver']) $(id).disabled = !!running;
     for (const c of ['status', 'migrate', 'rollback', 'seed']) {
       $(c).disabled = !!running || !env || !branch || (c === 'seed' && !cur?.seed);
       $(c).classList.toggle('busy', running === c);
@@ -339,16 +350,16 @@
     $('migrate').classList.toggle('prod', prod);
     $('migrate-label').textContent = env ? `Migrate → ${env}` : 'Migrate';
 
-    const ver = $('ver').value.trim();
+    const drepo = $('drepo').value, dver = $('dver').value.trim();
     $('steps').replaceChildren(...STEPS.map((s) => {
       const b = el('button', 'btn step' + (running === `deploy-${s.id}` ? ' busy' : ''));
       b.type = 'button';
-      b.append(el('span', 'spin'), el('span', null, s.name), el('span', 'br', s.br.replaceAll('{v}', ver || '?')));
-      b.disabled = !!running || !repo || (s.id !== 'dev' && !ver);
+      b.append(el('span', 'spin'), el('span', null, s.name), el('span', 'br', s.br.replaceAll('{v}', dver || '?')));
+      b.disabled = !!running || !drepo || (s.id !== 'dev' && !dver);
       b.onclick = () => deploy(s);
       return b;
     }));
-    $('drift-btn').disabled = !!running || !repo || !ver;
+    $('drift-btn').disabled = !!running || !drepo || !dver;
     $('drift-btn').classList.toggle('busy', running === 'drift');
 
     $('summary').classList.toggle('prod', prod);
@@ -461,7 +472,7 @@
 
   async function deploy(s) {
     // เปิด dialog ยืนยันทันทีที่กด แผนตามมาทีหลัง ยังไม่มีอะไรถูก push จนกว่าจะกดยืนยัน
-    const repo = $('repo').value, ver = $('ver').value.trim(), body = { repo, ver, step: s.id };
+    const repo = $('drepo').value, ver = $('dver').value.trim(), body = { repo, ver, step: s.id };
     const plan = fetch('/api/deploy', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(async (res) => {
         const text = await res.text();
@@ -478,7 +489,7 @@
   }
 
   async function checkDrift() {
-    const repo = $('repo').value, ver = $('ver').value.trim();
+    const repo = $('drepo').value, ver = $('dver').value.trim();
     running = 'drift'; render();
     let rows = null, err = '';
     try {
@@ -516,9 +527,12 @@
   }
 
   $('ver').value = load('ver') || 'v0.3.2';
-  $('ver').oninput = () => { save('ver', $('ver').value.trim()); if (env) $('branch').value = branchOf(env); $('drift').replaceChildren(); render(); };
+  $('ver').oninput = () => { save('ver', $('ver').value.trim()); if (env) $('branch').value = branchOf(env); render(); };
+  $('dver').value = load('dver') || $('ver').value;
+  $('dver').oninput = () => { save('dver', $('dver').value.trim()); $('drift').replaceChildren(); render(); };
+  $('drepo').onchange = () => { save('drepo', $('drepo').value); $('drift').replaceChildren(); render(); };
   $('branch').oninput = render;
-  $('repo').onchange = () => { save('repo', $('repo').value); $('drift').replaceChildren(); render(); };
+  $('repo').onchange = () => { save('repo', $('repo').value); render(); };
   $('drift-btn').onclick = checkDrift;
   $('status').onclick = () => run('status');
   $('migrate').onclick = () => run('migrate');
@@ -537,6 +551,8 @@
     repos = list;
     $('repo').replaceChildren(...repos.map((r) => new Option(short(r.name), r.name)));
     if (repos.some((r) => r.name === load('repo'))) $('repo').value = load('repo');
+    $('drepo').replaceChildren(...repos.map((r) => new Option(short(r.name), r.name)));
+    $('drepo').value = repos.some((r) => r.name === load('drepo')) ? load('drepo') : $('repo').value;
     if (!repos.length) line('✘ ไม่พบ service ที่มี database/migrations ใน root');
     render();
   }).catch((e) => line(`✘ โหลดรายชื่อ service ไม่ได้: ${e}`));
