@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -146,8 +147,39 @@ func TestDeployFlow(t *testing.T) {
 	if err := do(quiet, filepath.Join(d, "wt-conflict")); err == nil || must(origin, "rev-parse", "specs/v1") != specs {
 		t.Fatalf("conflict ต้อง error และไม่ push: %v", err)
 	}
-	// uat มีอยู่แล้วแต่ specs มี commit ใหม่: ต้อง error ไม่ทับ และไม่ใช่ "อัปเดตล่าสุด"
-	if _, _, err := plan(svc, "uat", "v1"); err == nil || errors.As(err, new(upToDate)) {
-		t.Fatalf("uat ที่ต่างจาก specs ต้อง error: %v", err)
+	// uat มีอยู่แล้วแต่ specs มี commit ใหม่: ลบของเดิมแล้วตัดใหม่จาก specs
+	run("uat", "v1")
+	if must(origin, "rev-parse", "uat/v1") != must(origin, "rev-parse", "specs/v1") {
+		t.Fatal("uat ที่ตามหลัง specs ต้องถูกตัดใหม่จาก specs")
+	}
+
+	// ไม่ลบถ้ามีคน push เข้า uat หลังเปิดดูแผน
+	must(seed, "fetch", "-q", origin, "specs/v1")
+	must(seed, "checkout", "-qB", "sp", "FETCH_HEAD")
+	commit("specs2")
+	must(seed, "push", "-q", "origin", "HEAD:specs/v1")
+	must(svc, "fetch", "-q", "--prune", origin, "+refs/heads/*:refs/remotes/origin/*")
+	_, do, err = plan(svc, "uat", "v1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	must(seed, "push", "-q", "origin", "+HEAD~2:uat/v1") // คนอื่นขยับ uat (HEAD~1 = ที่เดิมของ uat)
+	moved := must(origin, "rev-parse", "uat/v1")
+	if err := do(quiet, ""); err == nil || must(origin, "rev-parse", "uat/v1") != moved {
+		t.Fatalf("uat หลัง branch ขยับ ต้อง error และไม่ลบ: %v", err)
+	}
+	must(seed, "checkout", "-q", "dv")
+
+	// stg ที่ specs ไม่มี commit ของตัวเอง = fast-forward ไม่ rebase
+	run("stg", "v2")
+	commit("d3")
+	must(seed, "push", "-q", "origin", "HEAD:develop")
+	must(svc, "fetch", "-q", "--prune", origin, "+refs/heads/*:refs/remotes/origin/*")
+	if text, _, _ := plan(svc, "stg", "v2"); !strings.Contains(text, "fast-forward") {
+		t.Fatalf("stg v2 ต้องเป็น fast-forward:\n%s", text)
+	}
+	run("stg", "v2")
+	if !has("specs/v2", "d3") {
+		t.Fatal("stg fast-forward: specs/v2 ไม่มี d3")
 	}
 }

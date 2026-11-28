@@ -105,29 +105,40 @@ func plan(dir, step, ver string) (string, func(g gitFn, tmp string) error, error
 		if dst == "" {
 			dst, base = "db-migrations-dev", "develop"
 		}
-		list, n := commits(dir, "origin/"+src, "origin/develop", "^origin/"+base)
-		if n == 0 {
+		// merge เฉพาะ branch ที่มีของใหม่จริง (สร้างจาก develop แล้วไม่ต้อง merge develop ซ้ำ)
+		var merges, lists []string
+		for _, m := range []string{src, "develop"} {
+			if list, n := commits(dir, "origin/"+m, "^origin/"+base); n > 0 {
+				merges = append(merges, "origin/"+m)
+				lists = append(lists, fmt.Sprintf("\ncommit จาก %s ที่จะเข้า %s (%d):\n%s", m, dst, n, list))
+			}
+		}
+		if len(merges) == 0 {
 			return "", nil, upToDate(fmt.Sprintf("origin/%s มีทุก commit ของ %s และ develop แล้ว", base, src))
 		}
 		url, err := compareURL(dir, "develop", dst)
 		if err != nil {
 			return "", nil, err
 		}
+		i := 1
+		step := func(f string, a ...any) { p("%d. "+f, append([]any{i}, a...)...); i++ }
 		if base == dst {
-			p("1. ตั้งต้นจาก origin/%s @%s", dst, abbrev(tip(dir, dst)))
+			step("ตั้งต้นจาก origin/%s @%s", dst, abbrev(tip(dir, dst)))
 		} else {
-			p("1. สร้าง %s ใหม่จาก origin/develop @%s", dst, abbrev(tip(dir, base)))
+			step("สร้าง %s ใหม่จาก origin/develop @%s", dst, abbrev(tip(dir, base)))
 		}
-		p("2. merge origin/%s @%s", src, abbrev(tip(dir, src)))
-		p("3. merge origin/develop @%s", abbrev(tip(dir, "develop")))
-		p("4. git push origin %s", dst)
-		p("5. เปิดหน้า PR develop ← %s ให้กด Create pull request เอง\n   %s", dst, url)
-		p("\ncommit ที่จะเข้า %s (%d):\n%s", dst, n, list)
+		for _, m := range merges {
+			step("merge %s @%s", m, abbrev(tip(dir, strings.TrimPrefix(m, "origin/"))))
+		}
+		step("git push origin %s", dst)
+		step("เปิดหน้า PR develop ← %s ให้กด Create pull request เอง\n   %s", dst, url)
+		pr, n := commits(dir, "origin/"+src, "origin/"+base, "^origin/develop")
+		p("%s\nPR develop ← %s จะมี (%d):\n%s", strings.Join(lists, ""), dst, n, pr)
 		return b.String(), func(g gitFn, tmp string) error {
 			if err := g(dir, "worktree", "add", "--detach", tmp, "origin/"+base); err != nil {
 				return err
 			}
-			for _, m := range []string{"origin/" + src, "origin/develop"} {
+			for _, m := range merges {
 				if err := g(tmp, "merge", "--no-edit", m); err != nil {
 					return fmt.Errorf("merge %s ไม่ผ่าน (conflict ดูไฟล์ด้านบน) ยังไม่ได้ push อะไร", m)
 				}
@@ -153,6 +164,15 @@ func plan(dir, step, ver string) (string, func(g gitFn, tmp string) error, error
 			return "", nil, upToDate(fmt.Sprintf("%s มีทุก commit ของ develop แล้ว", dst))
 		}
 		own, m := commits(dir, "origin/"+dst, "^origin/develop")
+		if m == 0 { // specs ไม่มี commit ของตัวเอง = แค่เลื่อนตาม develop ไม่ต้อง rebase / force
+			p("1. เลื่อน %s @%s ไปที่ origin/develop @%s (fast-forward ไม่ต้อง rebase ไม่ force push)", dst, abbrev(old), abbrev(dev))
+			p("2. git push origin %s", dst)
+			p("\ncommit จาก develop ที่จะเข้า %s (%d):\n%s", dst, n, in)
+			return b.String(), func(g gitFn, _ string) error {
+				// push ธรรมดา: ถ้ามีคน push เข้า specs ระหว่างนี้ จะไม่ใช่ fast-forward แล้ว git ปฏิเสธเอง
+				return g(dir, "push", "origin", "refs/remotes/origin/develop:refs/heads/"+dst)
+			}, nil
+		}
 		p("1. rebase origin/%s @%s บน origin/develop @%s", dst, abbrev(old), abbrev(dev))
 		p("2. git push --force-with-lease origin %s (ถ้ามีคน push เข้า %s ระหว่างนี้ push จะไม่ผ่าน)", dst, dst)
 		p("\ncommit จาก develop ที่จะเข้า %s (%d):\n%s", dst, n, in)
@@ -169,23 +189,40 @@ func plan(dir, step, ver string) (string, func(g gitFn, tmp string) error, error
 
 	case "uat", "mig":
 		src, dst := "specs/"+ver, step+"/"+ver
-		s := tip(dir, src)
+		s, old := tip(dir, src), tip(dir, dst)
 		if s == "" {
 			return "", nil, fmt.Errorf("ไม่พบ origin/%s", src)
 		}
-		if tip(dir, dst) != "" {
-			if n := count(dir, src, dst); n > 0 {
-				return "", nil, fmt.Errorf("มี origin/%s อยู่แล้ว แต่ยังขาด %d commit จาก %s · ไม่ทับของเดิม", dst, n, src)
-			}
+		// lease ว่าง = branch ต้องยังไม่มีบน origin (กันไปเลื่อน branch ที่คนอื่นเพิ่งสร้าง)
+		create := func(g gitFn) error {
+			return g(dir, "push", "--force-with-lease=refs/heads/"+dst+":", "origin", "refs/remotes/origin/"+src+":refs/heads/"+dst)
+		}
+		if old == "" {
+			recent, _ := commits(dir, "-10", "origin/"+src)
+			p("1. สร้าง %s จาก origin/%s @%s", dst, src, abbrev(s))
+			p("2. git push origin %s", dst)
+			p("\ncommit ล่าสุดของ %s:\n%s", src, recent)
+			return b.String(), func(g gitFn, _ string) error { return create(g) }, nil
+		}
+		in, n := commits(dir, "origin/"+src, "^origin/"+dst)
+		if n == 0 {
 			return "", nil, upToDate(fmt.Sprintf("%s มีทุก commit ของ %s แล้ว", dst, src))
 		}
-		recent, _ := commits(dir, "-10", "origin/"+src)
-		p("1. สร้าง %s จาก origin/%s @%s", dst, src, abbrev(s))
-		p("2. git push origin %s", dst)
-		p("\ncommit ล่าสุดของ %s:\n%s", src, recent)
+		own, m := commits(dir, "origin/"+dst, "^origin/"+src)
+		p("มี %s อยู่แล้ว จะลบของเดิมแล้วตัดใหม่จาก %s", dst, src)
+		p("1. ลบ branch %s เดิม @%s บน origin (ถ้ามีคน push เข้า %s ระหว่างนี้ จะไม่ลบ)", dst, abbrev(old), dst)
+		p("2. สร้าง %s ใหม่จาก origin/%s @%s แล้ว push", dst, src, abbrev(s))
+		p("\nPR ที่เปิดจาก %s จะถูก GitHub ปิดอัตโนมัติ ต้องเปิดใหม่", dst)
+		p("\ncommit ใหม่จาก %s ที่จะเข้า %s (%d):\n%s", src, dst, n, in)
+		p("\ncommit ที่มีเฉพาะใน %s เดิม จะหายจาก origin (%d):\n%s", dst, m, own)
 		return b.String(), func(g gitFn, _ string) error {
-			// lease ว่าง = branch ต้องยังไม่มีบน origin (กันไปเลื่อน branch ที่คนอื่นเพิ่งสร้าง)
-			return g(dir, "push", "--force-with-lease=refs/heads/"+dst+":", "origin", "refs/remotes/origin/"+src+":refs/heads/"+dst)
+			if err := g(dir, "push", "--force-with-lease=refs/heads/"+dst+":"+old, "origin", ":refs/heads/"+dst); err != nil {
+				return err
+			}
+			if err := create(g); err != nil {
+				return fmt.Errorf("ลบ %s แล้วแต่สร้างใหม่ไม่ได้ กดเช็คแล้ว deploy stg → %s อีกครั้งเพื่อสร้าง: %w", dst, step, err)
+			}
+			return nil
 		}, nil
 
 	case "main":

@@ -179,7 +179,7 @@
   .d-ok { color: var(--ok); }
   .d-behind { color: var(--prod-text); font-weight: 600; }
   .d-miss { color: var(--muted); font-weight: 400; }
-  .dlg-actions { display: flex; flex-direction: row-reverse; gap: 10px; } /* ปุ่ม OK อยู่ก่อนใน DOM = ปุ่ม default ตอนกด Enter */
+  .dlg-actions { display: flex; flex-direction: row-reverse; flex-wrap: wrap; gap: 10px; } /* ปุ่ม OK อยู่ก่อนใน DOM = ปุ่ม default ตอนกด Enter */
 
   @media (max-width: 560px) {
     main { padding-top: 24px; }
@@ -303,8 +303,7 @@
     </label>
     <div class="dlg-actions">
       <button id="dlg-ok" value="ok" class="btn primary">Migrate</button>
-      <button id="dlg-cancel" value="cancel" class="btn">ยกเลิก</button>
-    </div>
+      <button id="dlg-cancel" value="cancel" class="btn">ยกเลิก</button>    </div>
   </form>
 </dialog>
 
@@ -468,8 +467,8 @@
   const STEPS = [
     { id: 'dev', name: 'migrate → dev', br: 'db-migration → db-migrations-dev → PR develop', push: true },
     { id: 'stg', name: 'dev → stg', br: 'rebase develop → specs/{v}', push: true },
-    { id: 'uat', name: 'stg → uat', br: 'specs/{v} → uat/{v} (ตัดใหม่)', push: true },
-    { id: 'mig', name: 'stg → mig', br: 'specs/{v} → mig/{v} (ตัดใหม่)', push: true },
+    { id: 'uat', name: 'stg → uat', br: 'specs/{v} → uat/{v} (ลบของเดิม ตัดใหม่)', push: true },
+    { id: 'mig', name: 'stg → mig', br: 'specs/{v} → mig/{v} (ลบของเดิม ตัดใหม่)', push: true },
     { id: 'main', name: 'uat → main', br: 'PR uat/{v} → main', push: false },
   ];
 
