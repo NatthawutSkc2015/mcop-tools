@@ -1,6 +1,6 @@
 // mcop-migrate-ui: หน้าเว็บ local กดรัน `go run . db <status|migrate|rollback|seed>` ของ mcop-service-*
 // ด้วยโค้ดจาก origin/<branch> + ไฟล์ .env.<env> ของ repo นั้น
-// โดยใช้ git worktree ชั่วคราว จึงไม่ switch branch หรือแตะไฟล์ที่กำลังแก้อยู่
+// โดยใช้ git worktree ชั่วคราว จึงไม่ switch branch หรือแตะไฟล์ที่กำลังแก้อยู่ (deploy ข้าม branch อยู่ใน deploy.go)
 //
 //	go run .                 # root = .. , เปิด http://127.0.0.1:7788
 //	go run . -root ~/x/Grit
@@ -49,6 +49,14 @@ PGDATABASE=${DATABASE_SQL__DATABASE}
 PGUSER=${DATABASE_SQL__USERNAME}
 PGPASSWORD=${DATABASE_SQL__PASSWORD}
 `
+
+// openURL: เปิด browser (เป็น var ให้ test ปิดได้)
+var openURL = func(u string) error {
+	if runtime.GOOS == "windows" {
+		return exec.Command("rundll32", "url.dll,FileProtocolHandler", u).Start()
+	}
+	return exec.Command("open", u).Start() // macOS
+}
 
 type repo struct {
 	Name string   `json:"name"`
@@ -180,6 +188,8 @@ func main() {
 	})
 	mux.HandleFunc("GET /api/repos", func(w http.ResponseWriter, _ *http.Request) { json.NewEncoder(w).Encode(repos()) })
 	mux.HandleFunc("POST /api/run", run)
+	mux.HandleFunc("POST /api/deploy", deploy)
+	mux.HandleFunc("POST /api/drift", driftHandler)   // POST: ให้ CrossOriginProtection กันเว็บอื่นสั่ง fetch
 	h := http.NewCrossOriginProtection().Handler(mux) // กันเว็บอื่นยิง POST มาที่ localhost
 
 	ln, err := net.Listen("tcp", *addr)
@@ -188,11 +198,7 @@ func main() {
 	}
 	url := "http://" + *addr
 	log.Printf("root=%s  →  %s", *root, url)
-	if runtime.GOOS == "windows" {
-		exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
-	} else {
-		exec.Command("open", url).Start() // macOS
-	}
+	openURL(url)
 	log.Fatal(http.Serve(ln, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != *addr { // กัน DNS rebinding
 			http.Error(w, "ใช้ "+url, http.StatusForbidden)

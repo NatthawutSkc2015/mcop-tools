@@ -13,7 +13,7 @@
     --bg: #eef2f7; --card: #fff; --field: #f8fafc; --fg: #0f172a; --muted: #64748b;
     --line: #e2e8f0; --line-strong: #cbd5e1;
     --accent: #2563eb; --accent-hover: #1d4ed8; --accent-text: #2563eb; --accent-soft: rgb(37 99 235 / .12);
-    --prod: #c2410c; --prod-hover: #9a3412; --prod-text: #c2410c; --prod-soft: rgb(234 88 12 / .1);
+    --prod: #c2410c; --prod-hover: #9a3412; --prod-text: #c2410c; --prod-soft: rgb(234 88 12 / .1); --ok: #15803d;
     --shadow: 0 1px 2px rgb(15 23 42 / .05), 0 12px 32px -8px rgb(15 23 42 / .12);
     --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   }
@@ -22,7 +22,7 @@
       --bg: #090d15; --card: #111827; --field: #0b1120; --fg: #e5e7eb; --muted: #94a3b8;
       --line: #1f2937; --line-strong: #334155;
       --accent-text: #60a5fa; --accent-soft: rgb(96 165 250 / .14);
-      --prod-text: #fb923c; --prod-soft: rgb(251 146 60 / .12);
+      --prod-text: #fb923c; --prod-soft: rgb(251 146 60 / .12); --ok: #4ade80;
       --shadow: 0 1px 2px rgb(0 0 0 / .4), 0 12px 32px -8px rgb(0 0 0 / .6);
     }
   }
@@ -32,7 +32,7 @@
     margin: 0; min-height: 100vh; color: var(--fg); font: 16px/1.55 Sarabun, system-ui, sans-serif;
     background: radial-gradient(900px 420px at 50% -160px, var(--accent-soft), transparent 70%), var(--bg);
   }
-  main { max-width: 760px; margin: 0 auto; padding: 40px 16px 56px; display: grid; gap: 20px; }
+  main { max-width: 1280px; margin: 0 auto; padding: 40px 16px 56px; display: grid; gap: 20px; }
   :focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
   .ico { width: 18px; height: 18px; flex: none; }
 
@@ -70,7 +70,7 @@
   }
 
   /* env tiles */
-  .envs { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+  .envs { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 10px; } /* auto-fit: จอกว้างให้ tile ยืดเต็มแถว ไม่เหลือช่องว่าง */
   .env {
     display: grid; gap: 2px; padding: 10px 12px; text-align: left; font: inherit; color: var(--fg); cursor: pointer;
     background: var(--field); border: 1px solid var(--line-strong); border-radius: 12px;
@@ -157,6 +157,27 @@
   dialog dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; padding: 12px 14px; font-size: .9rem; background: var(--field); border: 1px solid var(--line); border-radius: 12px; }
   dialog dt { color: var(--muted); }
   dialog dd { margin: 0; font-family: var(--mono); font-weight: 600; word-break: break-all; }
+  dialog.wide { width: min(720px, calc(100vw - 32px)); }
+  .plan.done { color: var(--ok); font-family: inherit; font-size: .95rem; font-weight: 600; }
+  .plan { max-height: 46vh; overflow: auto; margin: 0; padding: 12px 14px; font: 12px/1.55 var(--mono); white-space: pre-wrap; word-break: break-word; background: var(--field); border: 1px solid var(--line); border-radius: 12px; }
+
+  /* deploy */
+  .card-head { display: grid; gap: 2px; }
+  .card-head h2 { margin: 0; font-size: 1.05rem; }
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; }
+  .step { display: grid; gap: 2px; height: auto; padding: 10px 12px; text-align: left; justify-content: stretch; white-space: normal; }
+  .step .br { font: .72rem/1.3 var(--mono); font-weight: 400; color: var(--muted); overflow-wrap: anywhere; }
+  .drift { display: grid; gap: 10px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .drift-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .dwrap { overflow-x: auto; }
+  .dtable { width: 100%; border-collapse: collapse; font-size: .85rem; }
+  .dtable th { padding: 6px 10px; text-align: left; font-weight: 600; color: var(--muted); white-space: nowrap; border-bottom: 1px solid var(--line); }
+  .dtable td { padding: 8px 10px; vertical-align: top; border-bottom: 1px solid var(--line); }
+  .dtable .mono { font: .78rem/1.5 var(--mono); white-space: pre-line; overflow-wrap: anywhere; }
+  .dtable summary { cursor: pointer; }
+  .d-ok { color: var(--ok); }
+  .d-behind { color: var(--prod-text); font-weight: 600; }
+  .d-miss { color: var(--muted); font-weight: 400; }
   .dlg-actions { display: flex; flex-direction: row-reverse; gap: 10px; } /* ปุ่ม OK อยู่ก่อนใน DOM = ปุ่ม default ตอนกด Enter */
 
   @media (max-width: 560px) {
@@ -179,7 +200,26 @@
     </div>
   </header>
 
-  <section class="card">
+  <section class="card" aria-labelledby="deploy-title">
+    <div class="card-head">
+      <h2 id="deploy-title">Deploy</h2>
+      <span class="hint">เลื่อนโค้ดข้าม branch · ใช้ Service / Version จากการ์ดด้านล่าง · ทุกปุ่มต้องยืนยันก่อนลงมือ</span>
+    </div>
+    <div class="steps" id="steps"></div>
+    <div class="drift">
+      <div class="drift-head">
+        <span class="label">แต่ละ env ตามหลังต้นทางเท่าไร</span>
+        <button id="drift-btn" type="button" class="btn sm"><span class="spin" aria-hidden="true"></span>เช็ค</button>
+      </div>
+      <div id="drift"></div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="migrate-title">
+    <div class="card-head">
+      <h2 id="migrate-title">Migrate</h2>
+      <span class="hint">รัน <code>go run . db …</code> ของ service ที่เลือก กับ DB ของ env นั้น</span>
+    </div>
     <label class="field">
       <span class="label">Service</span>
       <select id="repo" class="control"></select>
@@ -245,13 +285,14 @@
       <span id="dlg-title"></span>
     </h2>
     <dl id="dlg-target"></dl>
+    <pre class="plan" id="dlg-plan" hidden></pre>
     <label class="field" id="dlg-confirm">
       <span class="label">พิมพ์ <code id="dlg-env"></code> เพื่อยืนยัน</span>
       <input id="dlg-input" class="control mono" autocomplete="off" spellcheck="false">
     </label>
     <div class="dlg-actions">
       <button id="dlg-ok" value="ok" class="btn primary">Migrate</button>
-      <button value="cancel" class="btn">ยกเลิก</button>
+      <button id="dlg-cancel" value="cancel" class="btn">ยกเลิก</button>
     </div>
   </form>
 </dialog>
@@ -298,6 +339,18 @@
     $('migrate').classList.toggle('prod', prod);
     $('migrate-label').textContent = env ? `Migrate → ${env}` : 'Migrate';
 
+    const ver = $('ver').value.trim();
+    $('steps').replaceChildren(...STEPS.map((s) => {
+      const b = el('button', 'btn step' + (running === `deploy-${s.id}` ? ' busy' : ''));
+      b.type = 'button';
+      b.append(el('span', 'spin'), el('span', null, s.name), el('span', 'br', s.br.replaceAll('{v}', ver || '?')));
+      b.disabled = !!running || !repo || (s.id !== 'dev' && !ver);
+      b.onclick = () => deploy(s);
+      return b;
+    }));
+    $('drift-btn').disabled = !!running || !repo || !ver;
+    $('drift-btn').classList.toggle('busy', running === 'drift');
+
     $('summary').classList.toggle('prod', prod);
     $('summary').replaceChildren(...(env
       ? [el('span', null, 'จะรัน'), el('code', 'chip', short(repo)), el('code', 'chip', `.env.${env}`), el('code', 'chip', `origin/${branch || '?'}`),
@@ -325,42 +378,68 @@
     parts.forEach((p) => line(p));
   }
 
-  function ask(cmd, repo, branch) {
-    // rollback = down migration อาจลบตาราง/ข้อมูล จึงต้องพิมพ์ env ยืนยันทุก env
-    const d = $('dlg'), prod = PROD.includes(env), typed = prod || cmd === 'rollback', input = $('dlg-input'), ok = $('dlg-ok');
-    const Cmd = cmd[0].toUpperCase() + cmd.slice(1);
-    d.classList.toggle('prod', typed);
-    $('dlg-title').textContent = prod ? `${Cmd} Production (${env})` : `ยืนยัน ${Cmd}`;
-    $('dlg-target').replaceChildren(...[['service', short(repo)], ['env', `.env.${env}`], ['branch', `origin/${branch}`],
-      ['cmd', { rollback: 'db rollback (ย้อน group ล่าสุด)', seed: `db seed (ใช้ไฟล์ *_${env}_data.sql ถ้ามี ไม่งั้นไฟล์กลาง)` }[cmd] ?? `db ${cmd}`]]
-      .flatMap(([k, v]) => [el('dt', null, k), el('dd', null, v)]));
-    $('dlg-confirm').hidden = !typed;
-    $('dlg-env').textContent = env;
+  // confirm: dialog กลาง · word = คำที่ต้องพิมพ์ยืนยัน ('' = กดปุ่มอย่างเดียว)
+  // plan = Promise ของ {text, done}: เปิด dialog ก่อนแล้วค่อยเติม ปุ่ม OK กดได้เมื่อแผนมาแล้ว
+  // done = อัปเดตล่าสุดแล้ว: ซ่อนปุ่ม OK เหลือปุ่มปิด · reject = โชว์ error กดได้แค่ยกเลิก
+  let dlgSeq = 0;
+  function confirm({ title, rows, word = '', okText, danger = false, plan = null }) {
+    const d = $('dlg'), input = $('dlg-input'), ok = $('dlg-ok'), pre = $('dlg-plan'), seq = ++dlgSeq;
+    let ready = !plan;
+    const check = () => { ok.disabled = !ready || input.value.trim() !== word; };
+    d.classList.toggle('prod', danger);
+    d.classList.toggle('wide', !!plan);
+    $('dlg-title').textContent = title;
+    $('dlg-target').replaceChildren(...rows.flatMap(([k, v]) => [el('dt', null, k), el('dd', null, v)]));
+    pre.hidden = !plan;
+    pre.className = 'plan';
+    pre.textContent = 'กำลังดึงแผนล่าสุดจาก origin…';
+    ok.hidden = false;
+    $('dlg-cancel').textContent = 'ยกเลิก';
+    plan?.then( // seq: กันแผนของ dialog ที่ปิดไปแล้วมาทับ dialog ใหม่
+      ({ text, done }) => {
+        if (seq !== dlgSeq) return;
+        pre.textContent = text; pre.scrollTop = 0;
+        if (done) {
+          pre.classList.add('done'); ok.hidden = true; $('dlg-confirm').hidden = true;
+          $('dlg-cancel').textContent = 'ปิด'; $('dlg-cancel').focus();
+          return;
+        }
+        ready = true; check();
+      },
+      (e) => { if (seq === dlgSeq) pre.textContent = `✘ ${e.message ?? e}`; });
+    $('dlg-confirm').hidden = !word;
+    $('dlg-env').textContent = word;
     input.value = '';
-    input.oninput = () => { ok.disabled = input.value.trim() !== env; };
-    ok.textContent = Cmd;
-    ok.disabled = typed;
-    ok.classList.toggle('prod', typed);
+    input.oninput = check;
+    ok.textContent = okText;
+    ok.classList.toggle('prod', danger);
+    check();
     d.returnValue = '';
     d.showModal();
-    (typed ? input : ok).focus();
+    (word ? input : ok).focus();
     return new Promise((r) => d.addEventListener('close', () => r(d.returnValue === 'ok'), { once: true }));
   }
 
-  async function run(cmd) {
-    const repo = $('repo').value, branch = $('branch').value.trim();
-    if (cmd !== 'status' && !(await ask(cmd, repo, branch))) return;
-    running = cmd; hasErr = false; partial = '';
+  function ask(cmd, repo, branch) {
+    // rollback = down migration อาจลบตาราง/ข้อมูล จึงต้องพิมพ์ env ยืนยันทุก env
+    const prod = PROD.includes(env), typed = prod || cmd === 'rollback', Cmd = cmd[0].toUpperCase() + cmd.slice(1);
+    return confirm({
+      title: prod ? `${Cmd} Production (${env})` : `ยืนยัน ${Cmd}`,
+      rows: [['service', short(repo)], ['env', `.env.${env}`], ['branch', `origin/${branch}`],
+        ['cmd', { rollback: 'db rollback (ย้อน group ล่าสุด)', seed: `db seed (ใช้ไฟล์ *_${env}_data.sql ถ้ามี ไม่งั้นไฟล์กลาง)` }[cmd] ?? `db ${cmd}`]],
+      word: typed ? env : '', okText: Cmd, danger: typed,
+    });
+  }
+
+  // stream: POST แล้วเท log ลงหน้าจอ (ใช้ทั้ง db และ deploy)
+  async function stream(label, title, url, body) {
+    running = label; hasErr = false; partial = '';
     render();
     $('log').replaceChildren();
-    $('term-title').textContent = `db ${cmd} · ${short(repo)} · ${env}`;
+    $('term-title').textContent = title;
     badge('run', 'กำลังรัน…');
     try {
-      const res = await fetch('/api/run', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ repo, env, branch, cmd }),
-      });
+      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       if (!res.ok) append(`✘ HTTP ${res.status}: `);
       const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
       for (let r; !(r = await reader.read()).done;) append(r.value);
@@ -371,10 +450,76 @@
     badge(hasErr ? 'err' : 'ok', hasErr ? 'มี error ตรวจ log' : 'เสร็จ');
   }
 
+  // STEPS: {v} = Version · push = มีการ push เข้า origin ต้องพิมพ์ชื่อ service ยืนยัน
+  const STEPS = [
+    { id: 'dev', name: 'migrate → dev', br: 'db-migration → db-migrations-dev → PR develop', push: true },
+    { id: 'stg', name: 'dev → stg', br: 'rebase develop → specs/{v}', push: true },
+    { id: 'uat', name: 'stg → uat', br: 'specs/{v} → uat/{v} (ตัดใหม่)', push: true },
+    { id: 'mig', name: 'stg → mig', br: 'specs/{v} → mig/{v} (ตัดใหม่)', push: true },
+    { id: 'main', name: 'uat → main', br: 'PR uat/{v} → main', push: false },
+  ];
+
+  async function deploy(s) {
+    // เปิด dialog ยืนยันทันทีที่กด แผนตามมาทีหลัง ยังไม่มีอะไรถูก push จนกว่าจะกดยืนยัน
+    const repo = $('repo').value, ver = $('ver').value.trim(), body = { repo, ver, step: s.id };
+    const plan = fetch('/api/deploy', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(async (res) => {
+        const text = await res.text();
+        if (!res.ok) throw new Error(text.trim());
+        return { text, done: res.headers.get('X-Up-To-Date') === '1' };
+      });
+    const go = await confirm({
+      title: `Deploy ${s.name}`, rows: [['service', short(repo)], ['version', s.id === 'dev' ? '-' : ver]],
+      plan, word: s.push ? short(repo) : '', okText: s.push ? 'Deploy' : 'เปิดหน้า PR', danger: s.push,
+    });
+    if (!go) return;
+    await stream(`deploy-${s.id}`, `deploy ${s.name} · ${short(repo)}`, '/api/deploy', { ...body, plan: (await plan).text });
+    $('drift').replaceChildren(); // ตัวเลขเก่าไม่ตรงแล้ว
+  }
+
+  async function checkDrift() {
+    const repo = $('repo').value, ver = $('ver').value.trim();
+    running = 'drift'; render();
+    let rows = null, err = '';
+    try {
+      const res = await fetch('/api/drift', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ repo, ver }) });
+      if (res.ok) rows = await res.json(); else err = (await res.text()).trim();
+    } catch (e) { err = String(e); }
+    running = ''; render();
+    if (!rows) { $('drift').replaceChildren(el('div', 'd-behind', `✘ ${err}`)); return; }
+    const td = (cls, text) => el('td', cls, text), table = el('table', 'dtable'), head = el('tr');
+    for (const h of ['env', 'branch ← ต้นทาง', 'โค้ดตามหลัง', 'migration ที่ยังไม่มี', 'migration ล่าสุด']) head.append(el('th', null, h));
+    table.append(head);
+    for (const r of rows) {
+      const code = r.missing ? td('d-miss', `ไม่มี ${r.missing}`) : td(r.behind ? 'd-behind' : 'd-ok', r.behind ? `${r.behind} commit` : '✓ ตรง');
+      if (!r.missing && r.ahead) code.append(el('div', 'd-miss', `+${r.ahead} commit เฉพาะ branch นี้`));
+      let mig = td('d-miss', '-');
+      if (!r.missing && !r.pending.length) mig = td('d-ok', '✓ ครบ');
+      if (!r.missing && r.pending.length) {
+        const det = el('details');
+        det.append(el('summary', null, `${r.pending.length} ไฟล์`), el('div', 'mono', r.pending.join('\n')));
+        mig = td('d-behind'); mig.append(det);
+      }
+      const tr = el('tr');
+      tr.append(td(null, r.step), td('mono', `${r.branch} ← ${r.upstream || 'db-migration'}`), code, mig, td('mono', r.last || '-'));
+      table.append(tr);
+    }
+    const wrap = el('div', 'dwrap');
+    wrap.append(table);
+    $('drift').replaceChildren(wrap);
+  }
+
+  async function run(cmd) {
+    const repo = $('repo').value, branch = $('branch').value.trim();
+    if (cmd !== 'status' && !(await ask(cmd, repo, branch))) return;
+    await stream(cmd, `db ${cmd} · ${short(repo)} · ${env}`, '/api/run', { repo, env, branch, cmd });
+  }
+
   $('ver').value = load('ver') || 'v0.3.2';
-  $('ver').oninput = () => { save('ver', $('ver').value.trim()); if (env) $('branch').value = branchOf(env); render(); };
+  $('ver').oninput = () => { save('ver', $('ver').value.trim()); if (env) $('branch').value = branchOf(env); $('drift').replaceChildren(); render(); };
   $('branch').oninput = render;
-  $('repo').onchange = () => { save('repo', $('repo').value); render(); };
+  $('repo').onchange = () => { save('repo', $('repo').value); $('drift').replaceChildren(); render(); };
+  $('drift-btn').onclick = checkDrift;
   $('status').onclick = () => run('status');
   $('migrate').onclick = () => run('migrate');
   $('rollback').onclick = () => run('rollback');
