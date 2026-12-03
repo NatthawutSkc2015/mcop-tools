@@ -4,14 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MCOP Tools</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap">
 <style>
-  :root { color-scheme: light dark; --bar: #fff; --fg: #0f172a; --muted: #64748b; --line: #e2e8f0; --accent: #2563eb; }
-  @media (prefers-color-scheme: dark) { :root { --bar: #111827; --fg: #e5e7eb; --muted: #94a3b8; --line: #1f2937; --accent: #60a5fa; } }
+  /* ธีมเดียวกับ job-monitor/index.html */
+  :root { color-scheme: light dark; --bar: #fff; --fg: #1f2937; --muted: #6b7280; --line: #e3e7ef; --accent: #1f5fd6; }
+  @media (prefers-color-scheme: dark) { :root { --bar: #17243a; --fg: #e5e7eb; --muted: #9aa4b5; --line: #3b4f6d; --accent: #7eaaf6; } }
   html, body { height: 100%; }
-  body { margin: 0; display: flex; flex-direction: column; background: var(--bar); color: var(--fg); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  body { margin: 0; display: flex; flex-direction: column; background: var(--bar); color: var(--fg); font: 15px/1.5 Sarabun, system-ui, -apple-system, "Segoe UI", sans-serif; }
   nav { display: flex; gap: 4px; padding: 4px 16px 0; border-bottom: 1px solid var(--line); }
-  nav button { font: inherit; padding: 8px 14px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); cursor: pointer; }
-  nav button[aria-selected="true"] { color: var(--fg); font-weight: 600; border-bottom-color: var(--accent); }
+  nav button { font: inherit; font-weight: 600; padding: 8px 14px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); cursor: pointer; }
+  nav button:hover { color: var(--fg); }
+  nav button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
   nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   iframe { flex: 1; width: 100%; border: 0; }
   [hidden] { display: none !important; }
@@ -21,14 +24,16 @@
 <nav role="tablist" aria-label="เครื่องมือ">
   <button type="button" role="tab" id="t-migrate" aria-controls="migrate">Migrate / Deploy</button>
   <button type="button" role="tab" id="t-monitor" aria-controls="monitor">งานทีม</button>
+  <button type="button" role="tab" id="t-jobs" aria-controls="jobs">Jobs</button>
 </nav>
 <iframe id="migrate" role="tabpanel" aria-labelledby="t-migrate" title="Migrate / Deploy" src="/migrate"></iframe>
 <iframe id="monitor" role="tabpanel" aria-labelledby="t-monitor" title="งานทีม" src="/monitor/"></iframe>
+<iframe id="jobs" role="tabpanel" aria-labelledby="t-jobs" title="Jobs" src="/jobs/"></iframe>
 <script>
-  // ทั้ง 2 แท็บโหลดค้างไว้ สลับแค่ซ่อน/โชว์ log ที่กำลัง stream จึงไม่หาย · แท็บที่เปิดอยู่เก็บใน #hash รีเฟรชแล้วอยู่แท็บเดิม
+  // ทุกแท็บโหลดค้างไว้ สลับแค่ซ่อน/โชว์ log ที่กำลัง stream จึงไม่หาย · แท็บที่เปิดอยู่เก็บใน #hash รีเฟรชแล้วอยู่แท็บเดิม
   const tabs = [...document.querySelectorAll('[role=tab]')];
   function show() {
-    const cur = location.hash === '#monitor' ? 'monitor' : 'migrate';
+    const cur = tabs.some((t) => '#' + t.getAttribute('aria-controls') === location.hash) ? location.hash.slice(1) : 'migrate';
     for (const t of tabs) {
       const id = t.getAttribute('aria-controls');
       t.setAttribute('aria-selected', String(id === cur));

@@ -1,0 +1,6 @@
+go 1.25.1
+
+use (
+	./job-monitor
+	./migrate-ui
+)
