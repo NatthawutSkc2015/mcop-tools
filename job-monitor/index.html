@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MCOP Jobs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap">
+<style>
+  /* โคลนจาก labs-go frontend (JobsMonitorApp + styles.css) ตัดเหลือเท่าที่ใช้ */
+  :root {
+    color-scheme: light dark;
+    --bg: #f4f6fa; --surface: #fff; --surface-2: #f8fafc; --border: #e3e7ef; --border-strong: #c3ccdb;
+    --text: #1f2937; --muted: #6b7280; --chip: #eef0f4;
+    --primary: #1f5fd6; --primary-text: #1f5fd6; --primary-soft: #e8effc; --primary-faint: #f7faff; --info: #2f80ed;
+    --success: #16a34a; --success-soft: #e7f6ec; --warning: #f08c00; --warning-soft: #fff3e0;
+    --danger: #dc2626; --danger-soft: #fdecec; --danger-text: #9b1c1c; --danger-border: #f6c1c1;
+    --prod: #c2410c; --prod-text: #c2410c; --prod-soft: rgb(234 88 12 / .1);
+    --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #070b12; --surface: #17243a; --surface-2: #253754; --border: #3b4f6d; --border-strong: #58708f;
+      --text: #e5e7eb; --muted: #9aa4b5; --chip: #262e41;
+      --primary: #2f6ae0; --primary-text: #7eaaf6; --primary-soft: #1b2a48; --primary-faint: #172238; --info: #5c9cf2;
+      --success: #4ade80; --success-soft: #14301f; --warning: #fbbf24; --warning-soft: #3a2a0c;
+      --danger: #f87171; --danger-soft: #3b1518; --danger-text: #fecaca; --danger-border: #7f1d1d;
+      --prod-text: #fb923c; --prod-soft: rgb(251 146 60 / .14);
+      --shadow: 0 1px 2px rgba(0,0,0,.4), 0 1px 3px rgba(0,0,0,.5);
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; color: var(--text); background: var(--bg); font: 15px/1.5 Sarabun, system-ui, sans-serif; }
+  main { max-width: 1480px; margin: 0 auto; padding: 24px 16px 48px; }
+  :focus-visible { outline: 2px solid var(--primary-text); outline-offset: 2px; }
+  h1 { margin: 0 0 2px; font-size: 1.5rem; }
+  .muted { color: var(--muted); }
+  button, select, input { font: inherit; color: inherit; }
+
+  .head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; margin-bottom: 16px; }
+  .head p { margin: 0; }
+  .live { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 12px; }
+  .conn { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-weight: 700; color: var(--success); background: var(--success-soft); }
+  .conn i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: pulse 1.2s ease-in-out infinite; }
+  .conn.off { color: var(--danger); background: var(--danger-soft); }
+  .conn.off i { animation: none; }
+  @keyframes pulse { 50% { opacity: .3; } }
+
+  .bar, .toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+  .bar { margin-bottom: 16px; }
+  .field { display: grid; gap: 6px; min-width: 0; }
+  .field > span { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+  .bar .field { flex: 0 1 240px; }
+  .bar .env-field { flex: 0 1 auto; }
+  .task-field { flex: 0 1 360px; }
+  select, input { height: 40px; padding: 0 10px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 10px; min-width: 0; }
+  select { width: 100%; }
+  /* env = segmented control สูงเท่า select (3 + 32 + 3 + border 2 = 40) */
+  .envs { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: var(--shadow); }
+  .env { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; font-weight: 600; color: var(--muted); background: none; border: 0; border-radius: 7px; cursor: pointer; transition: background-color .15s, color .15s; }
+  .env:hover { color: var(--text); background: var(--surface-2); }
+  .env[aria-pressed="true"] { color: #fff; background: var(--primary); box-shadow: 0 2px 8px -2px var(--primary); }
+  .env.prod[aria-pressed="true"] { background: var(--prod); box-shadow: 0 2px 8px -2px var(--prod); }
+  .tag { padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: .04em; color: var(--prod-text); background: var(--prod-soft); }
+  .env[aria-pressed="true"] .tag { color: #fff; background: rgb(255 255 255 / .22); }
+
+  .summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .stat { min-height: 84px; padding: 14px; text-align: left; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow); cursor: pointer; }
+  .stat:hover, .stat.active { border-color: currentColor; }
+  .stat span { display: block; font-size: 13px; color: var(--muted); }
+  .stat strong { display: block; margin-top: 3px; font-size: 28px; font-variant-numeric: tabular-nums; }
+  .info { color: var(--info); } .warning { color: var(--warning); } .success { color: var(--success); } .danger { color: var(--danger); } .stat.muted { color: var(--muted); }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); }
+  .toolbar { padding: 14px; border-bottom: 1px solid var(--border); }
+  .spacer { flex: 1; }
+  .btn { height: 40px; padding: 0 14px; font-weight: 600; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 10px; cursor: pointer; white-space: nowrap; }
+  .btn:hover:not(:disabled) { background: var(--surface-2); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn.primary { color: #fff; background: var(--primary); border-color: var(--primary); }
+  .notice { margin: 14px; padding: 10px 14px; border-radius: 10px; color: var(--danger-text); background: var(--danger-soft); border: 1px solid var(--danger-border); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  .wrap { overflow-x: auto; }
+  table { width: 100%; min-width: 1200px; border-collapse: collapse; table-layout: fixed; }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); overflow: hidden; text-overflow: ellipsis; }
+  th { font-size: 13px; color: var(--muted); white-space: nowrap; background: var(--surface-2); }
+  td { overflow-wrap: anywhere; }
+  .c { text-align: center; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover > td { background: var(--surface-2); }
+  tr.slow-warn > td { background: var(--warning-soft); } tr.slow-warn > td:first-child { box-shadow: inset 3px 0 0 var(--warning); }
+  tr.slow-danger > td { background: var(--danger-soft); } tr.slow-danger > td:first-child { box-shadow: inset 3px 0 0 var(--danger); }
+  .dur-warn { color: var(--warning); font-weight: 600; } .dur-danger { color: var(--danger); font-weight: 700; }
+  .empty { padding: 32px; text-align: center; color: var(--muted); cursor: default; }
+  .id { display: block; margin-top: 2px; color: var(--muted); font: 12px var(--mono); }
+  .err { white-space: nowrap; }
+  .th-sort { padding: 0; border: 0; background: none; color: inherit; font-weight: inherit; cursor: pointer; }
+  .th-sort:hover { color: var(--primary-text); }
+  .badge { display: inline-block; padding: 2px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+  .badge.warning { background: var(--warning-soft); } .badge.info { background: var(--primary-soft); }
+  .badge.success { background: var(--success-soft); } .badge.danger { background: var(--danger-soft); } .badge.muted { background: var(--chip); color: var(--muted); }
+  td.actions { overflow: visible; } /* ไม่ตัด focus ring ของปุ่ม */
+  .acts { display: flex; justify-content: flex-end; gap: 6px; }
+  .icon { display: inline-grid; place-items: center; flex: none; width: 30px; height: 30px; padding: 0; color: var(--muted); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 8px; cursor: pointer; transition: background-color .15s; }
+  .icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .icon:hover:not(:disabled) { background: var(--surface-2); }
+  .icon:disabled { opacity: .4; cursor: not-allowed; }
+  .icon.ghost { visibility: hidden; } /* จองที่ให้ปุ่มทุกแถวตรงกัน */
+  .icon.wf { color: var(--primary-text); border-color: var(--primary); }
+  .icon.retry { color: var(--warning); border-color: var(--warning); }
+  .icon.del { color: var(--danger); border-color: var(--danger); }
+  .foot { display: flex; align-items: center; gap: 8px; padding: 12px 14px; font-size: 13px; }
+
+  /* modal */
+  dialog { width: min(900px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 0; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 20px 50px rgba(15,23,42,.25); }
+  dialog::backdrop { background: rgba(15,23,42,.5); }
+  dialog[open] { display: flex; flex-direction: column; }
+  .m-head { display: flex; align-items: flex-start; gap: 12px; padding: 18px 20px 14px; border-bottom: 1px solid var(--border); }
+  .m-head > div { flex: 1; min-width: 0; }
+  .m-head h2 { margin: 0; font-size: 19px; overflow-wrap: anywhere; }
+  .m-head p { margin: 2px 0 0; font-size: 14px; }
+  .m-body { overflow-y: auto; padding: 18px 20px; display: grid; gap: 20px; }
+  .m-foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--border); font-size: 13px; }
+  .m-body h3 { margin: 0 0 6px; font-size: 15px; }
+  .copy { padding: 2px 8px; font-size: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; cursor: pointer; }
+  dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
+  dl div { min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
+  dt { color: var(--muted); font-size: 13px; }
+  dd { margin: 4px 0 0; overflow-wrap: anywhere; }
+  dd.mono { font: 14px var(--mono); }
+  pre { margin: 0; padding: 12px; overflow: auto; font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: #e5e7eb; background: #111827; border-radius: 8px; }
+  pre.danger { color: var(--danger-text); background: var(--danger-soft); border: 1px solid var(--danger-border); }
+
+  /* workflow graph */
+  #wf { width: calc(100vw - 32px); height: calc(100vh - 32px); max-width: none; }
+  #wf .m-body { flex: 1; padding: 0; overflow: hidden; display: flex; }
+  .canvas { flex: 1; overflow: auto; padding: 24px 48px 48px 24px; background-color: var(--surface-2); background-image: radial-gradient(var(--border-strong) 1px, transparent 1px); background-size: 18px 18px; }
+  .graph { position: relative; width: max-content; min-width: 100%; }
+  .edges { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  .edges path { fill: none; stroke: var(--primary); stroke-width: 1.5; opacity: .75; }
+  .edges .completed path { stroke: var(--success); } .edges .failed path { stroke: var(--danger); } .edges .canceled path { stroke: var(--muted); }
+  .edges .processing path { stroke-dasharray: 8 8; animation: flow .8s linear infinite; }
+  .edges .hl path { stroke: var(--danger); stroke-width: 3; opacity: 1; stroke-dasharray: 8 8; animation: flow .8s linear infinite; }
+  .edges.hover g:not(.hl) { opacity: .15; }
+  @keyframes flow { to { stroke-dashoffset: -16; } }
+  .layers { position: relative; display: flex; align-items: flex-start; gap: 72px; }
+  .layer { width: 320px; flex: none; display: grid; gap: 12px; }
+  .layer > span { color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+  .node-wrap { position: relative; display: flex; }
+  .node { flex: 1; min-width: 0; padding: 10px; text-align: left; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: var(--shadow); cursor: pointer; display: grid; gap: 6px; }
+  .node:hover, .node:focus-visible { border-color: var(--primary); background: var(--primary-faint); outline: none; }
+  .node.processing { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+  .node-title { display: flex; justify-content: space-between; gap: 6px; }
+  .node-title strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .node-times { display: grid; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .node-times span { display: flex; justify-content: space-between; gap: 6px; }
+  .node .badge { justify-self: start; padding: 1px 7px; font-size: 11px; }
+  .node-wrap .icon.retry { position: absolute; bottom: 8px; right: 8px; width: 24px; height: 24px; }
+  .node-wrap .icon.retry svg { width: 13px; height: 13px; }
+  #wf .m-foot { justify-content: space-between; }
+
+  @media (max-width: 720px) {
+    .head { flex-direction: column; } .live { align-items: flex-start; }
+    .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    dl { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <header class="head">
+    <div>
+      <h1>Jobs</h1>
+      <p class="muted">ติดตาม durable queue (ตาราง jobs) ของ service แบบ realtime โดย refresh ทุก 5 วินาที · ต่อ DB ตาม .env.&lt;env&gt;</p>
+    </div>
+    <div class="live" aria-live="polite">
+      <span class="conn" id="conn"><i></i> LIVE</span>
+      <span class="muted" id="updated">กำลังเชื่อมต่อ…</span>
+    </div>
+  </header>
+
+  <section class="bar" aria-label="เลือกแหล่งข้อมูล">
+    <label class="field"><span>Service</span><select id="repo"></select></label>
+    <div class="field env-field"><span id="env-label">Environment</span><div class="envs" id="envs" role="group" aria-labelledby="env-label"></div></div>
+  </section>
+
+  <section class="summary" id="summary" aria-label="สรุปสถานะ jobs"></section>
+
+  <section class="card">
+    <div class="toolbar">
+      <label class="field task-field"><span>ชื่องาน (task)</span><select id="task"></select></label>
+      <label class="field"><span>สร้างตั้งแต่วันที่</span><input type="date" id="from"></label>
+      <label class="field"><span>ถึงวันที่</span><input type="date" id="to"></label>
+      <button type="button" class="btn" id="clear">ล้างตัวกรอง</button>
+      <div class="spacer"></div>
+      <button type="button" class="btn" id="refresh">รีเฟรชตอนนี้</button>
+    </div>
+    <div class="notice" id="error" hidden></div>
+    <div class="wrap">
+      <table>
+        <colgroup><col style="width:24%"><col style="width:8%"><col style="width:7%"><col style="width:13%"><col style="width:13%"><col style="width:8%"><col style="width:13%"><col style="width:168px"></colgroup>
+        <thead><tr>
+          <th>งาน</th><th class="c">สถานะ</th><th class="c">พยายาม</th><th>พร้อมทำงาน</th><th>ทำงานเสร็จ</th>
+          <th class="c" id="sort-th"><button type="button" class="th-sort" id="sort" title="เรียงตามเวลาที่ใช้ (นานสุดก่อน → เร็วสุดก่อน → ปิด)"></button></th>
+          <th>ข้อผิดพลาด</th><th class="c" aria-label="จัดการ job"></th>
+        </tr></thead>
+        <tbody id="rows"><tr><td colspan="8" class="empty">กำลังโหลด jobs…</td></tr></tbody>
+      </table>
+    </div>
+    <footer class="foot">
+      <span class="muted" id="range"></span>
+      <div class="spacer"></div>
+      <button type="button" class="icon" id="prev" aria-label="ก่อนหน้า">‹</button>
+      <span class="muted" id="page"></span>
+      <button type="button" class="icon" id="next" aria-label="ถัดไป">›</button>
+    </footer>
+  </section>
+</main>
+
+<dialog id="detail" aria-labelledby="d-title">
+  <header class="m-head">
+    <div><h2 id="d-title"></h2><p class="muted"><span id="d-id"></span> <button type="button" class="copy" id="d-copy">⧉ คัดลอก</button></p></div>
+    <span id="d-badge"></span>
+    <button type="button" class="icon" data-close aria-label="ปิด">×</button>
+  </header>
+  <div class="m-body" id="d-body"></div>
+  <footer class="m-foot"><button type="button" class="btn primary" data-close>ปิด</button></footer>
+</dialog>
+
+<dialog id="wf" aria-labelledby="wf-title">
+  <header class="m-head">
+    <div><h2 id="wf-title"></h2><p class="muted">อัปเดตทุก 5 วินาที</p></div>
+    <button type="button" class="icon" data-close aria-label="ปิด">×</button>
+  </header>
+  <div class="m-body"><div class="canvas" id="wf-canvas"></div></div>
+  <footer class="m-foot"><span id="wf-hover"></span><span id="wf-total"></span><button type="button" class="btn primary" data-close>ปิด</button></footer>
+</dialog>
+
+<script>
+  const PROD = ['sctp', 'fscp'];
+  const STATUS = [ // ลำดับ tile สรุป: [status, label, tone]
+    ['processing', 'กำลังทำงาน', 'info'], ['pending', 'รอทำงาน', 'warning'], ['failed', 'ล้มเหลว', 'danger'],
+    ['completed', 'สำเร็จ', 'success'], ['canceled', 'ยกเลิก', 'muted']];
+  const LABEL = Object.fromEntries(STATUS.map(([s, l]) => [s, l])), TONE = Object.fromEntries(STATUS.map(([s, , t]) => [s, t]));
+  const NEXT_SORT = { '': 'desc', desc: 'asc', asc: '' }, SORT_ICON = { '': '↕', desc: '↓', asc: '↑' };
+  const SLOW_WARN = 30000, SLOW_DANGER = 40000; // ms
+  const $ = (id) => document.getElementById(id);
+  const save = (k, v) => { try { localStorage.setItem('jobs.' + k, v); } catch {} };
+  const load = (k) => { try { return localStorage.getItem('jobs.' + k); } catch { return null; } };
+  const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter((k) => k != null)); return e; };
+  const badge = (s) => el('span', `badge ${TONE[s] ?? 'muted'}`, LABEL[s] ?? s);
+
+  let repos = [], st = { repo: '', env: '', status: '', task: '', from: '', to: '', sort: '', page: 0 };
+  let data = { jobs: [], total: 0, counts: {}, tasks: [] }, seq = 0, busy = false;
+
+  // ---------- เวลา ----------
+  const fmtDate = (v) => (v ? new Date(v).toLocaleString('th-TH') : '—');
+  // finishedAt ดูจาก status เท่านั้น (retry ไม่ล้าง completed_at/failed_at เดิม)
+  const finishedAt = (j) => (j.status === 'completed' ? j.completed_at : j.status === 'failed' ? j.failed_at : null);
+  function dur(j) {
+    if (!j.processing_started_at) return null;
+    const start = Date.parse(j.processing_started_at), endRaw = finishedAt(j);
+    const end = endRaw ? Date.parse(endRaw) : j.status === 'processing' ? Date.now() : NaN;
+    return Number.isNaN(end) || end < start ? null : end - start;
+  }
+  const slow = (ms) => (ms == null ? '' : ms >= SLOW_DANGER ? 'danger' : ms >= SLOW_WARN ? 'warn' : '');
+  function fmtDur(ms) {
+    if (ms == null) return '—';
+    if (ms < 1000) return `${ms} ms`;
+    const s = ms / 1000; if (s < 60) return `${s.toFixed(1)} วิ`;
+    const m = Math.floor(s / 60); if (m < 60) return `${m} น ${Math.round(s % 60)} วิ`;
+    return `${Math.floor(m / 60)} ชม ${m % 60} น`;
+  }
+  // วันที่ local (YYYY-MM-DD) → ISO ช่วง [ต้นวัน from, ต้นวันถัดจาก to)
+  const dayISO = (v, add = 0) => { if (!v) return ''; const d = new Date(`${v}T00:00`); d.setDate(d.getDate() + add); return d.toISOString(); };
+  const isRoot = (j) => typeof j.payload?.workflow_id === 'string' && !j.payload.parent_job_id;
+  const parentOf = (j) => (typeof j.payload?.parent_job_id === 'string' ? j.payload.parent_job_id : null);
+
+  // ---------- api ----------
+  const src = () => ({ repo: st.repo, env: st.env });
+  async function api(path, body) {
+    const res = await fetch('api/' + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+    const text = await res.text();
+    if (!res.ok) throw new Error(text.trim() || `HTTP ${res.status}`);
+    return body ? text : JSON.parse(text);
+  }
+
+  async function refresh(reset = false) {
+    if (!st.repo) return;
+    if (reset) { data = { jobs: [], total: 0, counts: {}, tasks: data.tasks }; render(true); }
+    if (busy && !reset) return;
+    const my = ++seq; busy = true;
+    const q = new URLSearchParams({ ...src(), status: st.status, task: st.task, from: dayISO(st.from), to: dayISO(st.to, 1), sort: st.sort, page: st.page });
+    try {
+      const d = await api('list?' + q);
+      if (my !== seq) return; // ผลของตัวกรองเก่า
+      data = d; $('error').hidden = true;
+      $('conn').className = 'conn'; $('updated').textContent = `อัปเดต ${new Date().toLocaleTimeString('th-TH')}`;
+    } catch (e) {
+      if (my !== seq) return;
+      data = { jobs: [], total: 0, counts: {}, tasks: [] };
+      $('error').hidden = false; $('error').textContent = `โหลด jobs ไม่สำเร็จ: ${e.message}`;
+      $('conn').className = 'conn off'; $('updated').textContent = 'เชื่อมต่อไม่ได้';
+    } finally { if (my === seq) busy = false; }
+    render();
+  }
+
+  // ---------- render ----------
+  function renderSource() {
+    const cur = repos.find((r) => r.name === st.repo);
+    $('envs').replaceChildren(...(cur?.envs ?? []).map((e) => { // server ส่งเฉพาะ env ที่มีไฟล์ เรียงตามลำดับ deploy แล้ว
+      const b = el('button', PROD.includes(e) ? 'env prod' : 'env', e, PROD.includes(e) ? el('span', 'tag', 'PROD') : null);
+      b.type = 'button'; b.title = `ต่อ DB ตามไฟล์ .env.${e}`;
+      b.setAttribute('aria-pressed', String(e === st.env));
+      b.onclick = () => { if (e !== st.env) { st.env = e; save('env', e); change(); } };
+      return b;
+    }));
+  }
+
+  function render(loading = false) {
+    $('summary').replaceChildren(...STATUS.map(([s, label, tone]) => {
+      const b = el('button', `stat ${tone}${st.status === s ? ' active' : ''}`, el('span', null, label), el('strong', null, (data.counts[s] ?? 0).toLocaleString()));
+      b.type = 'button'; b.setAttribute('aria-pressed', String(st.status === s));
+      b.onclick = () => { st.status = st.status === s ? '' : s; change(); };
+      return b;
+    }));
+    const tasks = st.task && !data.tasks.includes(st.task) ? [st.task, ...data.tasks] : data.tasks; // task ที่เลือกอยู่แต่หายไปแล้วยังต้องโชว์
+    $('task').replaceChildren(new Option('ทั้งหมด', ''), ...tasks.map((t) => new Option(t, t)));
+    $('task').value = st.task;
+    $('clear').disabled = !(st.status || st.task || st.from || st.to);
+    $('sort').textContent = `ใช้เวลา ${SORT_ICON[st.sort]}`;
+    $('sort-th').setAttribute('aria-sort', { '': 'none', desc: 'descending', asc: 'ascending' }[st.sort]);
+
+    const empty = (text) => el('tr', null, Object.assign(el('td', 'empty', text), { colSpan: 8 }));
+    $('rows').replaceChildren(...(data.jobs.length === 0 ? [empty(loading ? 'กำลังโหลด jobs…' : 'ไม่พบ jobs ตามตัวกรอง')] : data.jobs.map(row)));
+
+    const pages = Math.max(1, Math.ceil(data.total / 50)), from = data.total ? st.page * 50 + 1 : 0;
+    $('range').textContent = `แสดง ${from.toLocaleString()} ถึง ${Math.min((st.page + 1) * 50, data.total).toLocaleString()} จาก ${data.total.toLocaleString()} jobs`;
+    $('page').textContent = `หน้า ${st.page + 1} / ${pages}`;
+    $('prev').disabled = st.page === 0; $('next').disabled = st.page + 1 >= pages;
+  }
+
+  function iconBtn(cls, text, label, disabled, onclick) {
+    const b = el('button', `icon ${cls}`); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label); b.disabled = disabled;
+    if (text instanceof Node) b.append(text); else b.textContent = text;
+    b.onclick = (e) => { e.stopPropagation(); onclick(); };
+    return b;
+  }
+  const ICON = { // ชุดเดียวกันทุกปุ่ม ขนาดเท่ากัน (emoji แต่ละตัวสูงไม่เท่ากัน)
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
+    wf: '<path d="M6 4v5a3 3 0 0 0 3 3h9M6 20v-5a3 3 0 0 1 3-3h9M18 8l3 4-3 4"/>',
+    retry: '<path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/>',
+    del: '<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  };
+  const icon = (name) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.innerHTML = ICON[name]; return s; };
+
+  function row(j) {
+    const ms = dur(j), lvl = slow(ms), active = j.status === 'pending' || j.status === 'processing';
+    const tr = el('tr', lvl ? `slow-${lvl}` : '',
+      el('td', null, el('strong', null, j.task), Object.assign(el('code', 'id', j.id.slice(0, 8)), { title: j.id })),
+      el('td', 'c', badge(j.status)),
+      el('td', 'c', `${j.attempt_count}/${j.max_attempts}`),
+      el('td', null, fmtDate(j.available_at)),
+      el('td', null, fmtDate(finishedAt(j))),
+      el('td', lvl ? `c dur-${lvl}` : 'c', fmtDur(ms)),
+      Object.assign(el('td', 'err', j.exception ?? '—'), { title: j.exception ?? '' }),
+      el('td', 'actions', el('div', 'acts',
+        iconBtn('', icon('info'), 'ดูรายละเอียด job', false, () => openDetail(j)),
+        isRoot(j) ? iconBtn('wf', icon('wf'), `ดู Workflow ${j.task}`, false, () => openWorkflow(j)) : el('span', 'icon ghost'),
+        iconBtn('retry', icon('retry'), j.status === 'pending' ? 'job อยู่ในคิวแล้ว' : j.status === 'processing' ? 'job กำลังทำงานอยู่' : 'Retry job (pending, พร้อมทำทันที และ reset จำนวนครั้ง/ข้อผิดพลาด)', active, () => act('retry', j)),
+        iconBtn('del', icon('del'), j.status === 'processing' ? 'ลบ job ที่กำลังทำงานไม่ได้' : 'ลบ job', j.status === 'processing', () => act('delete', j)))));
+    tr.onclick = () => openDetail(j);
+    return tr;
+  }
+
+  // retry/delete: prod ต้องพิมพ์ชื่อ env ยืนยัน ที่เหลือกด OK
+  async function act(action, j) {
+    const where = `${st.repo.replace(/^mcop-service-/, '')} · ${st.env}`;
+    const msg = action === 'retry' ? `Retry job “${j.task}” (${j.id.slice(0, 8)}) บน ${where}?` : `ลบ job “${j.task}” (${j.id.slice(0, 8)}) บน ${where} ถาวร?`;
+    if (PROD.includes(st.env) ? prompt(`${msg}\n\nพิมพ์ ${st.env} เพื่อยืนยัน`)?.trim() !== st.env : !confirm(msg)) return;
+    try { await api(action, { ...src(), id: j.id }); } catch (e) { alert(`${action === 'retry' ? 'Retry' : 'ลบ'} job ไม่สำเร็จ: ${e.message}`); }
+    $('detail').close(); refresh(); if ($('wf').open) loadWorkflow();
+  }
+
+  // ---------- job detail ----------
+  function openDetail(j) {
+    $('d-title').textContent = j.task;
+    $('d-id').textContent = `Job ${j.id}`;
+    $('d-copy').onclick = async () => { try { await navigator.clipboard.writeText(j.id); $('d-copy').textContent = '✓ คัดลอกแล้ว'; setTimeout(() => { $('d-copy').textContent = '⧉ คัดลอก'; }, 1500); } catch {} };
+    $('d-badge').replaceChildren(badge(j.status));
+    const item = (k, v, mono) => el('div', null, el('dt', null, k), el('dd', mono ? 'mono' : null, v));
+    $('d-body').replaceChildren(
+      el('dl', null,
+        item('Job key', j.job_key, true), item('Reference', j.ref_type ? `${j.ref_type}${j.ref_id ? ' · ' + j.ref_id : ''}` : '—', true),
+        item('Attempts', `${j.attempt_count} / ${j.max_attempts}`), item('Available at', fmtDate(j.available_at)),
+        item('Processing started', fmtDate(j.processing_started_at)), item('ใช้เวลา', fmtDur(dur(j))),
+        item('Processing expires', fmtDate(j.processing_expired_at)), item('Completed at', fmtDate(j.completed_at)),
+        item('Failed at', fmtDate(j.failed_at)), item('Created at', fmtDate(j.created_at)), item('Updated at', fmtDate(j.updated_at))),
+      el('section', null, el('h3', null, 'Payload'), el('pre', null, JSON.stringify(j.payload ?? {}, null, 2))),
+      j.exception ? el('section', null, el('h3', null, 'Exception'), el('pre', 'danger', j.exception)) : null);
+    if (!$('detail').open) $('detail').showModal();
+  }
+
+  // ---------- workflow graph ----------
+  let wfRoot = null, wfJobs = [], wfHover = null;
+  function openWorkflow(j) {
+    wfRoot = j; wfJobs = []; wfHover = null;
+    $('wf-title').textContent = `Workflow · ${j.task}`;
+    $('wf-canvas').replaceChildren(el('div', 'muted', 'กำลังโหลด workflow…'));
+    $('wf-hover').textContent = $('wf-total').textContent = '';
+    $('wf').showModal();
+    loadWorkflow();
+  }
+  async function loadWorkflow() {
+    const root = wfRoot;
+    try {
+      const jobs = await api('workflow?' + new URLSearchParams({ ...src(), id: root.id }));
+      if (root === wfRoot) { wfJobs = jobs; drawWorkflow(); }
+    } catch (e) { if (root === wfRoot) $('wf-canvas').replaceChildren(el('div', 'notice', `โหลด workflow ไม่สำเร็จ: ${e.message}`)); }
+  }
+  // layers: depth ของแต่ละ job = จำนวน parent จนถึง root · parent หาย/วนซ้ำ = null
+  function layers(jobs) {
+    const byID = new Map(jobs.map((j) => [j.id, j])), depth = new Map();
+    const visit = (j, trail) => {
+      if (depth.has(j.id)) return depth.get(j.id);
+      if (trail.has(j.id)) return null;
+      const pid = parentOf(j);
+      if (!pid) { depth.set(j.id, 0); return 0; }
+      const p = byID.get(pid); if (!p) return null;
+      const d = visit(p, new Set(trail).add(j.id)); if (d == null) return null;
+      depth.set(j.id, d + 1); return d + 1;
+    };
+    const out = [];
+    for (const j of jobs) { const d = visit(j, new Set()); if (d == null) return null; (out[d] ??= []).push(j); }
+    return out;
+  }
+  function drawWorkflow() {
+    const ls = layers(wfJobs);
+    if (!ls) { $('wf-canvas').replaceChildren(el('div', 'notice', 'Workflow ไม่สมบูรณ์: พบ parent ที่หายไปหรือความสัมพันธ์วนซ้ำ')); return; }
+    const byID = new Map(wfJobs.map((j) => [j.id, j])), nodes = new Map();
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'edges'); svg.setAttribute('aria-hidden', 'true');
+    const graph = el('div', 'graph', svg, el('div', 'layers', ...ls.map((layer, d) => el('section', 'layer', el('span', null, `Step ${d + 1}`), ...layer.map((j) => {
+      const ms = dur(j), lvl = slow(ms), b = el('button', `node ${j.status}`,
+        el('span', 'node-title', el('strong', null, j.task), el('small', lvl ? `dur-${lvl}` : 'muted', fmtDur(ms))),
+        el('span', 'node-times', ...[['สร้าง', j.created_at], ['เริ่ม', j.processing_started_at], ['จบ', finishedAt(j)]].map(([k, v]) => el('span', null, el('em', null, k), fmtDate(v)))),
+        el('span', 'node-times', el('span', null, el('code', null, j.id.slice(0, 8)), `↻ ${j.attempt_count}/${j.max_attempts}`)),
+        badge(j.status));
+      b.type = 'button'; b.title = `${j.task} · ${j.id}`;
+      b.onclick = () => openDetail(j);
+      b.onmouseenter = b.onfocus = () => { wfHover = j.id; edges(); };
+      b.onmouseleave = b.onblur = () => { wfHover = null; edges(); };
+      const wrap = el('div', 'node-wrap', b, j.status === 'failed' ? iconBtn('retry', icon('retry'), `Retry job ${j.task}`, false, () => act('retry', j)) : null);
+      nodes.set(j.id, wrap);
+      return wrap;
+    })))));
+    // edges: เส้นจาก parent → child วาดหลัง layout เสร็จ · hover แล้วไฮไลต์เส้นทางย้อนไปถึง root
+    function edges() {
+      const box = graph.getBoundingClientRect(), hl = new Set();
+      for (let c = byID.get(wfHover); c && !hl.has(c.id); c = byID.get(parentOf(c))) hl.add(c.id);
+      svg.classList.toggle('hover', !!wfHover);
+      svg.innerHTML = '';
+      for (const c of wfJobs) {
+        const p = nodes.get(parentOf(c)), n = nodes.get(c.id); if (!p || !n) continue;
+        const a = p.getBoundingClientRect(), z = n.getBoundingClientRect();
+        const x1 = a.right - box.left, y1 = a.top - box.top + a.height / 2, x2 = z.left - box.left - 4, y2 = z.top - box.top + z.height / 2, mx = x1 + (x2 - x1) / 2;
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'), path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        g.setAttribute('class', `${c.status}${hl.has(c.id) ? ' hl' : ''}`);
+        path.setAttribute('d', `M ${x1} ${y1} H ${mx} V ${y2} H ${x2}`);
+        g.append(path); svg.append(g);
+      }
+      const hp = byID.get(parentOf(byID.get(wfHover) ?? {}) ?? '');
+      $('wf-hover').replaceChildren(...(hp ? ['ต้นทาง: ', el('strong', null, hp.task), ' · ', badge(hp.status), ` · ${hp.id.slice(0, 8)} · ${fmtDur(dur(hp))}`] : []));
+    }
+    const canvas = $('wf-canvas'), sx = canvas.scrollLeft, sy = canvas.scrollTop; // รีเฟรชทุก 5 วิ ไม่ให้ scroll เด้งกลับ
+    canvas.replaceChildren(graph); canvas.scrollTo(sx, sy);
+    requestAnimationFrame(edges);
+    const done = wfJobs.filter((j) => j.status === 'completed').length;
+    $('wf-total').textContent = `ทั้งหมด ${wfJobs.length} รายการ · สำเร็จ ${done} · ยังไม่เสร็จ ${wfJobs.length - done}`;
+  }
+
+  // ---------- events ----------
+  function change() { st.page = 0; renderSource(); refresh(true); } // ตัวกรอง/แหล่งข้อมูลเปลี่ยน → เคลียร์ตารางแล้วโหลดใหม่ทันที
+  $('repo').onchange = () => { st.repo = $('repo').value; save('repo', st.repo); const envs = repos.find((r) => r.name === st.repo)?.envs ?? []; if (!envs.includes(st.env)) st.env = envs[0] ?? ''; change(); };
+  $('task').onchange = () => { st.task = $('task').value; change(); };
+  $('from').onchange = () => { st.from = $('from').value; $('to').min = st.from; change(); };
+  $('to').onchange = () => { st.to = $('to').value; $('from').max = st.to; change(); };
+  $('clear').onclick = () => { Object.assign(st, { status: '', task: '', from: '', to: '' }); $('from').value = $('to').value = ''; change(); };
+  $('sort').onclick = () => { st.sort = NEXT_SORT[st.sort]; change(); };
+  $('refresh').onclick = () => refresh(true);
+  $('prev').onclick = () => { st.page--; refresh(true); };
+  $('next').onclick = () => { st.page++; refresh(true); };
+  for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
+  for (const d of document.querySelectorAll('dialog')) d.onclick = (e) => { if (e.target === d) d.close(); }; // คลิกพื้นหลังปิด
+  $('wf').onclose = () => { wfRoot = null; };
+  new ResizeObserver(() => { if ($('wf').open && wfJobs.length) drawWorkflow(); }).observe($('wf'));
+
+  // ponytail: poll ทุก 5 วิ ตลอดแม้แท็บถูกซ่อน (iframe) เหมือน labs-go · เช็ค document.hidden ถ้าเริ่มกวน DB
+  setInterval(() => { refresh(); if ($('wf').open) loadWorkflow(); }, 5000);
+
+  api('repos').then((list) => {
+    repos = list;
+    $('repo').replaceChildren(...repos.map((r) => new Option(r.name.replace(/^mcop-service-/, ''), r.name)));
+    if (!repos.length) { $('error').hidden = false; $('error').textContent = 'ไม่พบ service ที่มีตาราง jobs (database/migrations/*_create_jobs_table.up.sql) ใน root'; render(); return; }
+    st.repo = repos.some((r) => r.name === load('repo')) ? load('repo') : repos[0].name;
+    $('repo').value = st.repo;
+    const envs = repos.find((r) => r.name === st.repo).envs;
+    st.env = envs.includes(load('env')) ? load('env') : envs.includes('dev') ? 'dev' : envs[0] ?? '';
+    change();
+  }).catch((e) => { $('error').hidden = false; $('error').textContent = `โหลดรายชื่อ service ไม่ได้: ${e.message}`; });
+</script>
+</body>
+</html>

@@ -4,18 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>งานทีม API</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap">
 <style>
 /* Layout: one summary line, one card per person, then the list of open tasks */
+/* base colors + font = theme of job-monitor/index.html (shared by all tabs); status/chart colors below are this page's own */
 :root{
-  --bg:#f5f7fa; --card:#fff; --ink:#151b26; --ink-2:#4d5766; --muted:#7a8494; --line:#e3e7ed; --chip:#eef1f5; --focus:#2a78d6;
+  --bg:#f4f6fa; --card:#fff; --ink:#1f2937; --ink-2:#374151; --muted:#6b7280; --line:#e3e7ef; --chip:#eef0f4; --focus:#1f5fd6;
+  --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
   --late:#c62828; --late-bg:#fdecec; --late-solid:#d03b3b; --on-solid:#fff;
   --blk:#8a5300; --blk-bg:#fff5dd; --blk-solid:#fab219; --on-warn:#151b26; --bug:#6b3fc4; --bug-bg:#efe8fc;
   --s6:#0ca30c; --s0:#86b6ef; --s1:#5598e7; --s2:#2a78d6; --s3:#1c5cab; --s5:#0d366b; --s4:#fab219; --sx:#b8c0cc;
-  --f:"IBM Plex Sans Thai",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f:Sarabun,system-ui,-apple-system,"Segoe UI",sans-serif;
 }
 @media (prefers-color-scheme:dark){:root{
-  --bg:#0f1319; --card:#171c25; --ink:#e8ecf2; --ink-2:#b4bdca; --muted:#8a94a4; --line:#283040; --chip:#212836;
+  --bg:#070b12; --card:#17243a; --ink:#e5e7eb; --ink-2:#d1d5db; --muted:#9aa4b5; --line:#3b4f6d; --chip:#262e41; --focus:#7eaaf6;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 1px 3px rgba(0,0,0,.5);
   --late:#f28b8b; --late-bg:#3a1d21; --blk:#f5c15a; --blk-bg:#3a2e14; --bug:#c4b2f5; --bug-bg:#2e2547;
   --s0:#184f95; --s1:#256abf; --s2:#3987e5; --s3:#6da7ec; --s5:#b7d3f6; --sx:#4a5466; color-scheme:dark}}
 *{box-sizing:border-box}
@@ -30,7 +33,7 @@ button{font:inherit;color:inherit}
 header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
 .sync{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:.85rem;color:var(--ink-2)}
 .sync.off #stamp{color:var(--late)}
-.btn{padding:5px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+.btn{height:40px;padding:0 14px;font-weight:600;border-radius:10px;border:1px solid var(--line);background:var(--card);box-shadow:var(--shadow);cursor:pointer}
 .btn:disabled{cursor:default;color:var(--muted)}
 
 .summary{display:flex;flex-wrap:wrap;gap:8px 32px}
@@ -44,7 +47,7 @@ header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:cen
 /* 5 equal cards across the full width; narrower screens wrap to as many equal columns as fit */
 .people{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
 @media (min-width:1100px){.people{grid-template-columns:repeat(5,minmax(0,1fr))}}
-.card{all:unset;box-sizing:border-box;cursor:pointer;display:grid;gap:10px;align-content:start;padding:16px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.card{all:unset;box-sizing:border-box;cursor:pointer;display:grid;gap:10px;align-content:start;padding:16px;border-radius:12px;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow)}
 .card:hover{border-color:var(--muted)}
 .card[aria-pressed="true"]{border-color:var(--focus);box-shadow:0 0 0 1px var(--focus)}
 .card:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
@@ -71,7 +74,7 @@ header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:cen
 .card.warm::before{background:var(--blk-solid)}
 .card .foot{font-size:.82rem;color:var(--muted);border-top:1px solid var(--line);padding-top:8px}
 
-.list{background:var(--card);border:1px solid var(--line);border-radius:12px}
+.list{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
 .list-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 16px;padding:14px 16px;border-bottom:1px solid var(--line)}
 /* equal-width person buttons: every column sizes to the widest name */
 .chips{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(5.5rem,1fr);gap:6px}
@@ -124,7 +127,7 @@ td.why .none{color:var(--muted)}
 .env{font-size:.75rem;padding:3px 8px;border-radius:6px;border:1px solid var(--line);background:none;color:var(--muted);cursor:pointer}
 .env[aria-pressed="true"]{background:var(--ink);color:var(--card);border-color:var(--ink)}
 .env:disabled{opacity:.5;cursor:default}
-.search{font:inherit;font-size:.85rem;padding:4px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:11rem}
+.search{font:inherit;font-size:.85rem;height:32px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:11rem}
 /* weekly done chart: one stacked column per week, a color per person (palette validated light+dark) */
 :root{--p1:#2a78d6;--p2:#eb6834;--p3:#1baf7a;--p4:#eda100;--p5:#e87ba4}
 @media (prefers-color-scheme:dark){:root{--p1:#3987e5;--p2:#d95926;--p3:#199e70;--p4:#c98500;--p5:#d55181}}

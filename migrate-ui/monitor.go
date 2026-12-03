@@ -1,5 +1,5 @@
-// monitor.go: แท็บงานทีม (/monitor/ = ไฟล์ใน ../monitor/public) เปิดให้ทั้ง LAN
-// ดึงชีตด้วย monitor/build.py ทุก 1 นาทีและตอนกดซิงค์ · tag env ที่ติ๊กบนหน้าเว็บเก็บใน public/envs.json ไม่เขียนกลับชีต
+// monitor.go: แท็บงานทีม (/monitor/ = ไฟล์ใน ../workload-monitor/public) เปิดให้ทั้ง LAN
+// ดึงชีตด้วย workload-monitor/build.py ทุก 1 นาทีและตอนกดซิงค์ · tag env ที่ติ๊กบนหน้าเว็บเก็บใน public/envs.json ไม่เขียนกลับชีต
 // ponytail: ใครใน LAN ก็ติ๊ก/กดซิงค์ได้ ไม่มี login หรือประวัติ เพิ่มเมื่อการติ๊กผิดเริ่มมีผล
 package main
 
@@ -22,7 +22,7 @@ import (
 )
 
 var (
-	monitorDir    = "../monitor"
+	monitorDir    = "../workload-monitor"
 	deployEnvs    = []string{"dev", "stg", "uat", "mig", "main"}
 	taskID        = regexp.MustCompile(`^[A-Z]{1,5}[0-9]{1,8}$`)
 	pullMu, envMu sync.Mutex

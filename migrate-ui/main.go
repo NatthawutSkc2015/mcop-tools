@@ -1,7 +1,7 @@
 // mcop-migrate-ui: หน้าเว็บ local กดรัน `go run . db <status|migrate|rollback|seed>` ของ mcop-service-*
 // ด้วยโค้ดจาก origin/<branch> + ไฟล์ .env.<env> ของ repo นั้น
 // โดยใช้ git worktree ชั่วคราว จึงไม่ switch branch หรือแตะไฟล์ที่กำลังแก้อยู่ (deploy ข้าม branch อยู่ใน deploy.go)
-// แท็บงานทีมอยู่ใน monitor.go · หน้า / = ../tabs.html ที่มี 2 แท็บ
+// แท็บงานทีมอยู่ใน monitor.go · แท็บ Jobs อยู่ใน ../job-monitor · หน้า / = ../tabs.html
 //
 //	go run .                 # root = ../.. , เปิด http://127.0.0.1:8765
 //	go run . -root ~/x/Grit
@@ -24,6 +24,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	jobmonitor "job-monitor"
 )
 
 //go:embed index.html
@@ -193,6 +195,7 @@ func handler() http.Handler {
 	mux.HandleFunc("POST /api/run", run)
 	mux.HandleFunc("POST /api/deploy", deploy)
 	mux.HandleFunc("POST /api/drift", driftHandler) // POST: ให้ CrossOriginProtection กันเว็บอื่นสั่ง fetch
+	mux.Handle("/jobs/", jobmonitor.Handler(*root)) // แท็บ Jobs อยู่ใน ../job-monitor (ใช้ password DB จริง จึงอยู่หลังด่านเฉพาะเครื่องนี้)
 	mux.Handle("GET /monitor/", http.StripPrefix("/monitor", http.FileServer(http.Dir(filepath.Join(monitorDir, "public")))))
 	mux.HandleFunc("POST /monitor/sync", syncHandler)
 	mux.HandleFunc("POST /monitor/env", envHandler)

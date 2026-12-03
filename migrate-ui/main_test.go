@@ -54,6 +54,8 @@ func TestGate(t *testing.T) {
 		{"GET", "/api/repos", me, "evil.com:8765", 302},      // DNS rebinding
 		{"GET", "/monitor/../api/repos", lan, "x:8765", 301}, // mux แค่ redirect ไป /api/repos ซึ่งโดนด่านอีกรอบ
 		{"GET", "/monitor/data.json", lan, "192.168.1.5:8765", 200},
+		{"GET", "/jobs/api/repos", lan, "192.168.1.5:8765", 302}, // jobs ใช้ password DB จริง เฉพาะเครื่องนี้
+		{"GET", "/jobs/api/repos", me, "127.0.0.1:8765", 200},
 	} {
 		if w := do(c.method, c.target, c.remote, c.host, ""); w.Code != c.code {
 			t.Errorf("%s %s from %s host %s = %d, want %d", c.method, c.target, c.remote, c.host, w.Code, c.code)
