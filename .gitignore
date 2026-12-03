@@ -1,5 +1,3 @@
-migrate-ui/mcop-migrate-ui
-monitor/public/data.json
-monitor/public/envs.json
+
 *.tmp
 .DS_Store
