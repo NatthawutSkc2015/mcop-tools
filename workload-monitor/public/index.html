@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>งานทีม API</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap">
+<style>
+/* Layout: one summary line, one card per person, then the list of open tasks */
+:root{
+  --bg:#f5f7fa; --card:#fff; --ink:#151b26; --ink-2:#4d5766; --muted:#7a8494; --line:#e3e7ed; --chip:#eef1f5; --focus:#2a78d6;
+  --late:#c62828; --late-bg:#fdecec; --late-solid:#d03b3b; --on-solid:#fff;
+  --blk:#8a5300; --blk-bg:#fff5dd; --blk-solid:#fab219; --on-warn:#151b26; --bug:#6b3fc4; --bug-bg:#efe8fc;
+  --s6:#0ca30c; --s0:#86b6ef; --s1:#5598e7; --s2:#2a78d6; --s3:#1c5cab; --s5:#0d366b; --s4:#fab219; --sx:#b8c0cc;
+  --f:"IBM Plex Sans Thai",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0f1319; --card:#171c25; --ink:#e8ecf2; --ink-2:#b4bdca; --muted:#8a94a4; --line:#283040; --chip:#212836;
+  --late:#f28b8b; --late-bg:#3a1d21; --blk:#f5c15a; --blk-bg:#3a2e14; --bug:#c4b2f5; --bug-bg:#2e2547;
+  --s0:#184f95; --s1:#256abf; --s2:#3987e5; --s3:#6da7ec; --s5:#b7d3f6; --sx:#4a5466; color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--f);font-variant-numeric:tabular-nums}
+.wrap{max-width:1600px;margin:0 auto;padding-block:28px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:24px}
+h1{font-size:1.5rem;font-weight:600;margin:0}
+h2{font-size:1.05rem;font-weight:600;margin:0}
+.muted{color:var(--muted);font-size:.85rem;margin:0}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+.sync{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:.85rem;color:var(--ink-2)}
+.sync.off #stamp{color:var(--late)}
+.btn{padding:5px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+.btn:disabled{cursor:default;color:var(--muted)}
+
+.summary{display:flex;flex-wrap:wrap;gap:8px 32px}
+.summary div{display:flex;align-items:baseline;gap:6px;color:var(--ink-2)}
+.summary b{font-size:1.6rem;font-weight:600;color:var(--ink)}
+.summary .bad,.summary .warn{padding:2px 12px;border-radius:8px;font-weight:600}
+.summary .bad{background:var(--late-solid);color:var(--on-solid)}
+.summary .warn{background:var(--blk-solid);color:var(--on-warn)}
+.summary .bad b,.summary .warn b{color:inherit}
+
+/* 5 equal cards across the full width; narrower screens wrap to as many equal columns as fit */
+.people{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+@media (min-width:1100px){.people{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.card{all:unset;box-sizing:border-box;cursor:pointer;display:grid;gap:10px;align-content:start;padding:16px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.card:hover{border-color:var(--muted)}
+.card[aria-pressed="true"]{border-color:var(--focus);box-shadow:0 0 0 1px var(--focus)}
+.card:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.card .top{display:flex;justify-content:space-between;align-items:baseline}
+.card .name{font-weight:600;font-size:1.05rem}
+.card .n{font-size:.85rem;color:var(--ink-2)}
+.card .n b{font-size:1.5rem;font-weight:600;color:var(--ink);margin-right:4px}
+.track{height:8px;border-radius:4px;background:var(--chip);overflow:hidden}
+.fill{display:flex;gap:2px;height:100%}
+.stages{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:.82rem;color:var(--ink-2);min-height:1.3em}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px}
+.s0{background:var(--s0)}.s1{background:var(--s1)}.s2{background:var(--s2)}.s3{background:var(--s3)}.s4{background:var(--s4)}.s5{background:var(--s5)}.s6{background:var(--s6)}.sx{background:var(--sx)}
+.alert{font-size:.82rem;color:var(--muted)}
+.flags,.badges{display:flex;flex-wrap:wrap;gap:4px}
+.badges{margin-bottom:4px}
+.badge{font-size:.78rem;font-weight:600;padding:1px 8px;border-radius:6px;white-space:nowrap}
+.badge.late{background:var(--late-solid);color:var(--on-solid)}
+.badge.blk{background:var(--blk-solid);color:var(--on-warn)}
+.badge.urg{border:1px solid var(--late);color:var(--late);font-weight:500}
+/* colored top strip drawn over the card, so flagged cards keep the same size and line up with the rest */
+.card{position:relative;overflow:hidden}
+.card.hot::before,.card.warm::before{content:"";position:absolute;inset:0 0 auto;height:4px}
+.card.hot::before{background:var(--late-solid)}
+.card.warm::before{background:var(--blk-solid)}
+.card .foot{font-size:.82rem;color:var(--muted);border-top:1px solid var(--line);padding-top:8px}
+
+.list{background:var(--card);border:1px solid var(--line);border-radius:12px}
+.list-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 16px;padding:14px 16px;border-bottom:1px solid var(--line)}
+/* equal-width person buttons: every column sizes to the widest name */
+.chips{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(5.5rem,1fr);gap:6px}
+@media (max-width:700px){.chips{grid-auto-flow:row;grid-template-columns:repeat(3,1fr);width:100%}}
+.chips button{text-align:center;font-size:.82rem;padding:3px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink-2);cursor:pointer}
+.chips button[aria-pressed="true"]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.88rem;min-width:620px}
+th{text-align:left;font-weight:500;font-size:.8rem;color:var(--muted);padding:10px 16px;border-bottom:1px solid var(--line)}
+td{padding:10px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+td .muted{font-size:.78rem}
+.nowrap{white-space:nowrap}
+tr.hot{background:var(--late-bg)}
+tr.warm{background:var(--blk-bg)}
+tr.hot>td:first-child{box-shadow:inset 4px 0 0 var(--late-solid)}
+tr.warm>td:first-child{box-shadow:inset 4px 0 0 var(--blk-solid)}
+td.late{color:var(--late);font-weight:600}
+td.today{color:var(--s3);font-weight:600}
+td.blk{color:var(--blk);font-weight:600}
+td.why{font-size:.84rem;min-width:240px;max-width:420px}
+td.why small{display:block;color:var(--muted);font-size:.78rem;margin-top:2px}
+td.why .none{color:var(--muted)}
+/* narrow screens: each task becomes a stacked row so the due date is never scrolled off to the right */
+@media (max-width:700px){
+  table,tbody{display:block;min-width:0}
+  thead{display:none}
+  tr{display:flex;flex-wrap:wrap;gap:4px 14px;padding:12px 16px;border-bottom:1px solid var(--line)}
+  td{padding:0;border:0}
+  td.task,td.why{flex-basis:100%;max-width:none;min-width:0}
+  td.why:empty{display:none}
+  td.why:not(:empty)::before{content:"ติดเรื่อง: ";font-weight:600}
+  tr.hot{box-shadow:inset 4px 0 0 var(--late-solid)}
+  tr.warm{box-shadow:inset 4px 0 0 var(--blk-solid)}
+  tr.hot>td:first-child,tr.warm>td:first-child{box-shadow:none}
+}
+.empty{padding:28px 16px;color:var(--muted);text-align:center}
+.more{display:flex;gap:8px;align-items:center;padding:12px 16px;font-size:.85rem;color:var(--ink-2);cursor:pointer}
+.note{font-size:.8rem;color:var(--muted);margin:0}
+[hidden]{display:none!important}
+.tabs{display:flex;flex-wrap:wrap;gap:2px;background:var(--chip);padding:3px;border-radius:10px}
+.tabs button{border:0;background:none;padding:5px 12px;border-radius:8px;font-size:.88rem;color:var(--ink-2);cursor:pointer}
+.tabs button[aria-pressed="true"]{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.tabs span{color:var(--muted);font-weight:400;margin-left:2px}
+.list-f{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.badge.bug{background:var(--bug-bg);color:var(--bug)}
+.badge.api{background:var(--chip);color:var(--ink-2)}
+.card .bugs{color:var(--bug);font-weight:500}
+/* deploy tags, ticked on the page (server.py -> envs.json) */
+.envs{display:inline-flex;gap:3px}
+.env{font-size:.75rem;padding:3px 8px;border-radius:6px;border:1px solid var(--line);background:none;color:var(--muted);cursor:pointer}
+.env[aria-pressed="true"]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.env:disabled{opacity:.5;cursor:default}
+.search{font:inherit;font-size:.85rem;padding:4px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:11rem}
+/* weekly done chart: one stacked column per week, a color per person (palette validated light+dark) */
+:root{--p1:#2a78d6;--p2:#eb6834;--p3:#1baf7a;--p4:#eda100;--p5:#e87ba4}
+@media (prefers-color-scheme:dark){:root{--p1:#3987e5;--p2:#d95926;--p3:#199e70;--p4:#c98500;--p5:#d55181}}
+.chart{padding:16px;display:grid;gap:12px}
+.ch-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:8px 16px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82rem;color:var(--ink-2)}
+.plot{display:flex}
+.wk{flex:1;min-width:0;position:relative;display:flex;flex-direction:column}
+.wk .area{height:180px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;border-bottom:1px solid var(--line)}
+.wk .tot{font-size:.78rem;color:var(--ink-2);margin-bottom:2px}
+.wk:hover .tot,.wk:focus .tot{color:var(--ink);font-weight:600}
+.stack{width:min(24px,70%);display:flex;flex-direction:column-reverse;gap:2px;border-radius:4px 4px 0 0;overflow:hidden}
+.x{display:flex;justify-content:center;font-size:.75rem;color:var(--muted);padding-top:6px;white-space:nowrap}
+.tip{display:none;position:absolute;top:0;left:calc(50% + 18px);z-index:2;padding:8px 10px;border-radius:8px;background:var(--card);border:1px solid var(--line);box-shadow:0 4px 12px rgba(0,0,0,.12);font-size:.8rem;color:var(--ink-2);white-space:nowrap}
+.wk:nth-last-child(-n+7) .tip{left:auto;right:calc(50% + 18px)}
+.wk:hover .tip,.wk:focus .tip{display:grid;gap:4px}
+.tip .rows{display:grid;grid-template-columns:1fr auto;gap:2px 16px}
+.tip b{color:var(--ink)}
+@media (max-width:700px){.wk:nth-child(odd) .x{visibility:hidden}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>งานทีม API</h1><p class="muted">Foon · Captain · Doome · Plub · Nemo</p></div>
+    <div class="sync" id="syncbox"><span id="stamp">กำลังโหลด…</span><button type="button" class="btn" id="sync">ซิงค์</button></div>
+  </header>
+
+  <section class="summary" id="summary" aria-label="ภาพรวมทีม"></section>
+  <section class="people" id="people" aria-label="งานของแต่ละคน"></section>
+
+  <section class="list chart" aria-labelledby="ch-t">
+    <div class="ch-h"><div><h2 id="ch-t">งานที่เสร็จต่อสัปดาห์</h2><p class="muted" id="ch-sub"></p></div><div class="legend" id="legend"></div></div>
+    <div class="plot" id="plot"></div>
+  </section>
+
+  <section class="list">
+    <div class="list-h"><div class="list-f"><div class="tabs" id="tabs" aria-label="เลือกรายการ"></div><div class="tabs" id="kinds" aria-label="ประเภท"></div><input type="search" class="search" id="q" placeholder="ค้นหาเลข Task" aria-label="ค้นหาเลข Task" autocomplete="off"></div><div class="chips" id="chips"></div></div>
+    <div class="tbl" id="tasks"></div>
+    <label class="more" id="bkwrap"><input type="checkbox" id="bk"> แสดงงานที่ยังไม่ต้องทำด้วย</label>
+  </section>
+
+  <p class="note">ข้อมูลจากแท็บ API-tasks และ Bugs ซิงค์เองทุก 1 นาที · ตัวเลขด้านบนรวมทั้งงานและ Bug · งานค้าง คืองานที่ยังไม่ Done และไม่ได้ตั้งไว้ว่า “ยังไม่ต้องทำ” หรือ “Later” · งานที่ทำหลายคนนับให้ทุกคน · งานเลยกำหนดและงานติดปัญหาอยู่บนสุดของรายการ · “เสร็จ” คืองานสถานะ Done นับตามวันที่ Demo ผ่าน</p>
+</div>
+
+<script>
+const PEOPLE=["Foon","Captain","Doome","Plub","Nemo"];
+// Keyed by the status number in the sheet ("7 - รออัพขึ้น Stg" -> "7"), in card order: moving work first, not started last.
+// A status the sheet adds later goes to "อื่นๆ" and the table shows its own text, so nothing is mislabeled.
+const STAGES=[{k:"1",l:"กำลังทำ",c:"s1"},{k:"2",l:"รอขึ้น Dev",c:"s2"},{k:"3",l:"รอ Demo",c:"s3"},{k:"7",l:"รอขึ้น Stg",c:"s5"},
+  {k:"4",l:"ข้อมูลยังไม่ชัด",c:"s4"},{k:"",l:"ยังไม่เริ่ม",c:"s0"},{k:"6",l:"เสร็จแล้ว",c:"s6"},{k:"?",l:"อื่นๆ",c:"sx"}];
+const VIEWS={open:"ยังไม่เสร็จ",week:"เสร็จสัปดาห์นี้",last:"เสร็จสัปดาห์ก่อน"};
+const KINDS={all:"ทั้งหมด",task:"API",bug:"Bug"};
+const isBug=t=>t.kind==="bug";
+const LATER=new Set(["ยังไม่ต้องทำ","Later"]);
+const DAY=864e5,BKK=7*36e5;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fDate=new Intl.DateTimeFormat("th-TH",{day:"numeric",month:"short",timeZone:"Asia/Bangkok"});
+const fTime=new Intl.DateTimeFormat("th-TH",{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Bangkok"});
+const dayNo=ms=>Math.floor((ms+BKK)/DAY);            // calendar day in Bangkok
+const stage=t=>{const k=t.st?(t.st.match(/^\d+/)||["?"])[0]:"",i=STAGES.findIndex(s=>s.k===k);return i<0?STAGES.length-1:i};
+const label=t=>{const s=STAGES[stage(t)];return s.k==="?"?t.st.replace(/^\d+\s*-\s*/,""):s.l};
+const done=t=>t.st.startsWith("6");
+const open=t=>!done(t)&&!LATER.has(t.act);
+const isLate=(t,now)=>t.due&&Date.parse(t.due)<now;
+
+// "วันนี้ 15:00", "พรุ่งนี้ 15:00", "เมื่อวาน 15:00", otherwise "28 พ.ย. 15:00"
+function when(ms,now){
+  const d=dayNo(ms)-dayNo(now),day={0:"วันนี้",1:"พรุ่งนี้","-1":"เมื่อวาน"}[d]??fDate.format(ms);
+  return `${day} ${fTime.format(ms)}`;
+}
+
+// Blocked Issue in the sheet: free text, "@name" = who we're waiting on, "#2026-11-24" = expected date ("#ไม่ทราบ" = unknown)
+function blocker(t){
+  const s=t.why||"",who=[...s.matchAll(/@([^\s@#]+)/g)].map(m=>m[1]),eta=(s.match(/#(\S+)/)||[])[1];
+  const text=s.replace(/@[^\s@#]+|#\S+/g," ").replace(/\s+/g," ").trim();
+  const etaTxt=!eta?"":/^\d{4}-\d{2}-\d{2}$/.test(eta)?"คาดว่าได้ "+fDate.format(Date.parse(eta+"T12:00:00+07:00"))
+    :eta==="ไม่ทราบ"?"ยังไม่รู้ว่าจะได้เมื่อไหร่":"คาดว่าได้ "+eta;
+  const bits=[who.length&&"รอ "+who.join(", "),t.since&&"ติดตั้งแต่ "+t.since,etaTxt].filter(Boolean).map(esc).join(" · ");
+  return `${text?esc(text):'<span class="none">ยังไม่ได้ใส่เหตุผลในชีต</span>'}${bits?`<small>${bits}</small>`:""}`;
+}
+
+const ENVS=["dev","stg","uat","mig","main"];
+let q="",ENV={},DATA=null,sel=null,withLater=false,view="open",kind="all";
+
+function render(){
+  const now=Date.now(),T=DATA.tasks;
+  const sat=(dayNo(now)-(new Date(now+BKK).getUTCDay()+1)%7)*DAY-BKK; // weeks run Sat–Fri (Bangkok)
+  const doneThisWeek=t=>done(t)&&t.done&&Date.parse(t.done)>=sat; // finished = status Done, dated by demo-passed date
+
+  const all=T.filter(open);
+  const stat=(n,text,cls)=>`<div class="${n&&cls||""}"><b>${n}</b>${text}</div>`;
+  $("summary").innerHTML=stat(all.filter(t=>isLate(t,now)).length,"เลยกำหนด","bad")+stat(all.filter(t=>t.blk).length,"ติดปัญหา","warn")
+    +stat(all.length,"งานค้าง")+stat(all.filter(t=>STAGES[stage(t)].k==="1").length,"กำลังทำ")+stat(T.filter(doneThisWeek).length,"เสร็จสัปดาห์นี้");
+
+  const per=PEOPLE.map(p=>{const mine=T.filter(t=>t.who.includes(p)),o=mine.filter(open);
+    return{p,o,late:o.filter(t=>isLate(t,now)).length,urg:o.filter(t=>t.urg).length,blk:o.filter(t=>t.blk).length,
+      by:STAGES.map((_,i)=>o.filter(t=>stage(t)===i).length),week:mine.filter(doneThisWeek).length,bugs:o.filter(isBug).length}});
+  const max=Math.max(1,...per.map(x=>x.o.length));
+  $("people").innerHTML=per.map(x=>{
+    const n=x.o.length;
+    const fill=STAGES.map((s,i)=>x.by[i]?`<span class="${s.c}" style="flex:${x.by[i]}"></span>`:"").join("");
+    const stages=STAGES.map((s,i)=>x.by[i]?`<span><i class="dot ${s.c}"></i>${s.l} ${x.by[i]}</span>`:"").join("")||"ไม่มีงานค้าง";
+    const flags=[x.late&&`<span class="badge late">เลยกำหนด ${x.late}</span>`,x.blk&&`<span class="badge blk">ติดปัญหา ${x.blk}</span>`,
+      x.urg&&`<span class="badge urg">ด่วน ${x.urg}</span>`].filter(Boolean).join("");
+    const alert=flags?`<span class="flags">${flags}</span>`:`<span class="alert">ไม่มีงานเลยกำหนดหรือติดปัญหา</span>`;
+    return `<button type="button" class="card${x.late?" hot":x.blk?" warm":""}" data-p="${x.p}" aria-pressed="${sel===x.p}">
+      <span class="top"><span class="name">${x.p}</span><span class="n"><b>${n}</b>งานค้าง${x.bugs?` <span class="bugs">(Bug ${x.bugs})</span>`:""}</span></span>
+      <span class="track"><span class="fill" style="width:${n/max*100}%">${fill}</span></span>
+      <span class="stages">${stages}</span>${alert}
+      <span class="foot">สัปดาห์นี้เสร็จไป ${x.week} งาน</span></button>`}).join("");
+
+  $("chips").innerHTML=["ทุกคน",...PEOPLE].map(p=>`<button type="button" data-p="${p==="ทุกคน"?"":p}" aria-pressed="${(sel||"")===(p==="ทุกคน"?"":p)}">${p}</button>`).join("");
+
+  const ofKind=k=>t=>k==="all"||t.kind===k;
+  const hit=t=>t.id.toLowerCase().includes(q); // "3934" finds KC3934; while searching, tabs are ignored and every task matches
+  const mine=t=>(!sel||t.who.includes(sel))&&ofKind(kind)(t)&&hit(t),at=t=>Date.parse(t.done),lastSat=sat-7*DAY;
+  const today=t=>t.due&&dayNo(Date.parse(t.due))===dayNo(now);
+  const rank=t=>t.blk?3:isLate(t,now)?0:today(t)?1:2; // overdue, due today, the rest, blocked last; each by due date
+  const lists={
+    found:T.filter(mine).sort((a,b)=>done(a)-done(b)||a.id.localeCompare(b.id)),     // search: open first, then done
+    open:T.filter(t=>!done(t)&&(withLater||open(t))&&mine(t))
+      .sort((a,b)=>rank(a)-rank(b)||(a.due?Date.parse(a.due):Infinity)-(b.due?Date.parse(b.due):Infinity)||a.id.localeCompare(b.id)),
+    week:T.filter(t=>done(t)&&t.done&&at(t)>=sat&&mine(t)).sort((a,b)=>at(b)-at(a)),           // newest first
+    last:T.filter(t=>done(t)&&t.done&&at(t)>=lastSat&&at(t)<sat&&mine(t)).sort((a,b)=>at(b)-at(a)),
+  };
+  // done per week, last 14 weeks (oldest starts <=97 days ago, inside build.py's KEEP_DONE_DAYS=100); current week is partial.
+  // Total = distinct tasks; a shared task counts for each person's segment, same rule as the cards.
+  const shown=sel?[sel]:PEOPLE,col=p=>`var(--p${PEOPLE.indexOf(p)+1})`,dot=p=>`<i class="dot" style="background:${col(p)}"></i>`;
+  const wks=Array.from({length:14},(_,i)=>{const s=sat-(13-i)*7*DAY,e=s+7*DAY;
+    const w=T.filter(t=>done(t)&&t.done&&at(t)>=s&&at(t)<e&&t.who.some(p=>shown.includes(p)));
+    return{s,tot:w.length,by:shown.map(p=>w.filter(t=>t.who.includes(p)).length)}});
+  const top=Math.max(1,...wks.map(w=>w.tot));
+  $("ch-sub").textContent=`${sel||"ทั้งทีม"} · 14 สัปดาห์ล่าสุด · รวมงานและ Bug · นับตามวันที่ Demo ผ่าน`;
+  $("legend").innerHTML=sel?"":shown.map(p=>`<span>${dot(p)}${p}</span>`).join("");
+  $("plot").innerHTML=wks.map((w,i)=>{
+    const cur=i===wks.length-1,name=(cur?"สัปดาห์นี้ ":"")+fDate.format(w.s)+" – "+fDate.format(w.s+6*DAY);
+    return `<div class="wk" tabindex="0" role="img" aria-label="${name}: เสร็จ ${w.tot} งาน, ${shown.map((p,j)=>p+" "+w.by[j]).join(", ")}">
+      <div class="area"><span class="tot">${w.tot}</span><span class="stack" style="height:${w.tot/top*150}px">${shown.map((p,j)=>w.by[j]?`<i style="flex:${w.by[j]};background:${col(p)}"></i>`:"").join("")}</span></div>
+      <span class="x">${cur?"สัปดาห์นี้":fDate.format(w.s)}</span>
+      <div class="tip" aria-hidden="true"><b>${name}</b><span class="rows">${shown.map((p,j)=>`<span>${dot(p)}${p}</span><b>${w.by[j]}</b>`).join("")}</span>รวม ${w.tot} งาน</div></div>`}).join("");
+
+  $("tabs").innerHTML=Object.entries(VIEWS).map(([k,l])=>`<button type="button" data-v="${k}" aria-pressed="${view===k}">${l} <span>${lists[k].length}</span></button>`).join("");
+  $("tabs").hidden=!!q;$("bkwrap").hidden=!!q||view!=="open";
+  // kind counts follow the current tab (or search) + person, ignoring the kind filter itself
+  const inView=q?()=>true:{open:t=>!done(t)&&(withLater||open(t)),week:t=>done(t)&&t.done&&at(t)>=sat,last:t=>done(t)&&t.done&&at(t)>=lastSat&&at(t)<sat}[view];
+  const base=T.filter(t=>inView(t)&&(!sel||t.who.includes(sel))&&hit(t));
+  $("kinds").innerHTML=Object.entries(KINDS).map(([k,l])=>`<button type="button" data-k="${k}" aria-pressed="${kind===k}">${l} <span>${base.filter(ofKind(k)).length}</span></button>`).join("");
+
+  const meta=t=>`<div class="muted">${t.id}${t.grp?" · "+esc(t.grp):""}${LATER.has(t.act)?" · "+esc(t.act):""}</div>`;
+  const status=t=>`<td class="nowrap"><i class="dot ${STAGES[stage(t)].c}"></i>${esc(label(t))}</td>`;
+  // deploy tags only on finished work and "รอขึ้น Dev/Stg" (status 2, 7); other rows leave the cell empty
+  const envs=t=>`<td class="nowrap">${done(t)||["2","7"].includes(STAGES[stage(t)].k)?`<span class="envs" role="group" aria-label="ขึ้นแล้ว">${ENVS.map(e=>
+    `<button type="button" class="env" data-id="${esc(t.id)}" data-e="${e}" aria-pressed="${(ENV[t.id]||[]).includes(e)}">${e}</button>`).join("")}</span>`:""}</td>`;
+  const tag=t=>`<td class="nowrap">${isBug(t)?'<span class="badge bug">Bug</span>':'<span class="badge api">API</span>'}</td>`;
+  const openRow=t=>{
+    const d=t.due&&Date.parse(t.due),late=!done(t)&&d&&d<now;
+    const ago=!late?"":dayNo(now)>dayNo(d)?`เลยมา ${dayNo(now)-dayNo(d)} วัน`:`เลยมา ${Math.ceil((now-d)/36e5)} ชม.`;
+    const badges=[late&&`<span class="badge late">${ago}</span>`,t.blk&&'<span class="badge blk">ติดปัญหา</span>',t.urg&&'<span class="badge urg">ด่วน</span>'].filter(Boolean).join("");
+    return `<tr class="${late?"hot":t.blk?"warm":""}">${tag(t)}<td class="task">${badges?`<div class="badges">${badges}</div>`:""}${esc(t.t)}${meta(t)}</td>
+      <td class="nowrap">${t.who.join(", ")}</td>${status(t)}
+      <td class="nowrap ${done(t)?"":["late","today","","blk"][rank(t)]}">${d?when(d,now):'<span class="muted">ไม่ได้กำหนด</span>'}</td>${envs(t)}
+      <td class="why">${t.blk?blocker(t):""}</td></tr>`};
+  const doneRow=t=>`<tr>${tag(t)}<td class="task">${esc(t.t)}${meta(t)}</td><td class="nowrap">${t.who.join(", ")}</td><td class="nowrap">${when(at(t),now)}</td>${envs(t)}</tr>`;
+
+  const rows=lists[q?"found":view],isOpen=!!q||view==="open";
+  $("tasks").innerHTML=rows.length?`<table><thead><tr><th>ประเภท</th><th>งาน</th><th>คนทำ</th>${isOpen?"<th>สถานะ</th><th>กำหนดส่ง</th><th>ขึ้นแล้ว</th><th>ติดปัญหาเรื่อง</th>":"<th>เสร็จเมื่อ</th><th>ขึ้นแล้ว</th>"}</tr></thead><tbody>${rows.map(isOpen?openRow:doneRow).join("")}</tbody></table>`
+    :`<div class="empty">${q?`ไม่พบเลข Task “${esc(q)}” ในรายการนี้`:{open:"ไม่มีงานค้าง",week:"สัปดาห์นี้ยังไม่มีงานที่เสร็จ",last:"สัปดาห์ก่อนไม่มีงานที่เสร็จ"}[view]}</div>`;
+
+  const c=Date.parse(DATA.checked||DATA.updated);
+  $("stamp").textContent="อัปเดตล่าสุด "+(dayNo(c)===dayNo(now)?fTime.format(c):when(c,now));
+}
+
+// tick/untick a deploy tag; update the button in place so keyboard focus stays put
+async function toggleEnv(b){
+  const on=b.getAttribute("aria-pressed")!=="true";b.disabled=true;
+  try{
+    const r=await fetch("env",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:b.dataset.id,env:b.dataset.e,on})});
+    if(!r.ok)throw new Error(r.status);
+    ENV=await r.json();b.setAttribute("aria-pressed",on);
+  }catch(err){alert("บันทึกไม่ได้ ลองใหม่อีกครั้ง")}
+  b.disabled=false;
+}
+
+document.addEventListener("click",e=>{
+  const en=e.target.closest("[data-e]");if(en){toggleEnv(en);return}
+  const v=e.target.closest("[data-v]");if(v){view=v.dataset.v;render();return}
+  const k=e.target.closest("[data-k]");if(k){kind=k.dataset.k;render();return}
+  const b=e.target.closest("[data-p]");if(!b)return;
+  const p=b.dataset.p||null;sel=b.classList.contains("card")&&sel===p?null:p;render();
+});
+$("q").addEventListener("input",e=>{q=e.target.value.trim().toLowerCase();render()});
+$("bk").addEventListener("change",e=>{withLater=e.target.checked;render()});
+
+async function load(){
+  try{
+    const [r,re]=await Promise.all(["data.json","envs.json"].map(u=>fetch(u,{cache:"no-store"})));if(!r.ok)throw new Error(r.status);
+    DATA=await r.json();ENV=re.ok?await re.json():re.status===404?{}:ENV; /* 404 = nothing ticked yet */$("syncbox").classList.remove("off");render();
+  }catch(err){
+    $("syncbox").classList.add("off");
+    $("stamp").textContent=DATA?"ต่อเซิร์ฟเวอร์ไม่ได้ ข้อมูลอาจไม่ล่าสุด":"โหลดข้อมูลไม่ได้ ลองรีเฟรชหน้า";
+  }
+}
+
+$("sync").addEventListener("click",async e=>{
+  const b=e.currentTarget;b.disabled=true;b.textContent="กำลังซิงค์…";
+  try{
+    const r=await fetch("sync",{method:"POST"}),msg=await r.text();
+    if(!r.ok)throw new Error(msg);
+    await load();b.textContent=msg.startsWith("CHANGED")?"อัปเดตแล้ว":"ล่าสุดแล้ว";
+  }catch(err){b.textContent="ซิงค์ไม่ได้ ลองใหม่"}
+  setTimeout(()=>{b.disabled=false;b.textContent="ซิงค์"},2500);
+});
+
+load();setInterval(load,60e3);
+</script>
+</body>
+</html>

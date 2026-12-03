@@ -2,7 +2,7 @@
 // ด้วยโค้ดจาก origin/<branch> + ไฟล์ .env.<env> ของ repo นั้น
 // โดยใช้ git worktree ชั่วคราว จึงไม่ switch branch หรือแตะไฟล์ที่กำลังแก้อยู่ (deploy ข้าม branch อยู่ใน deploy.go)
 //
-//	go run .                 # root = .. , เปิด http://127.0.0.1:7788
+//	go run .                 # root = ../.. , เปิด http://127.0.0.1:7788
 //	go run . -root ~/x/Grit
 package main
 
@@ -28,7 +28,7 @@ import (
 var page []byte
 
 var (
-	root     = flag.String("root", "..", "โฟลเดอร์ที่มี service repos")
+	root     = flag.String("root", "../..", "โฟลเดอร์ที่มี service repos")
 	addr     = flag.String("addr", "127.0.0.1:7788", "listen address (local เท่านั้น)")
 	envRe    = regexp.MustCompile(`^[a-z0-9]+$`)
 	branchRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]*$`)
