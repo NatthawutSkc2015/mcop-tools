@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MCOP Tools</title>
+<style>
+  :root { color-scheme: light dark; --bar: #fff; --fg: #0f172a; --muted: #64748b; --line: #e2e8f0; --accent: #2563eb; }
+  @media (prefers-color-scheme: dark) { :root { --bar: #111827; --fg: #e5e7eb; --muted: #94a3b8; --line: #1f2937; --accent: #60a5fa; } }
+  html, body { height: 100%; }
+  body { margin: 0; display: flex; flex-direction: column; background: var(--bar); color: var(--fg); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  nav { display: flex; gap: 4px; padding: 4px 16px 0; border-bottom: 1px solid var(--line); }
+  nav button { font: inherit; padding: 8px 14px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); cursor: pointer; }
+  nav button[aria-selected="true"] { color: var(--fg); font-weight: 600; border-bottom-color: var(--accent); }
+  nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  iframe { flex: 1; width: 100%; border: 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<nav role="tablist" aria-label="เครื่องมือ">
+  <button type="button" role="tab" id="t-migrate" aria-controls="migrate">Migrate / Deploy</button>
+  <button type="button" role="tab" id="t-monitor" aria-controls="monitor">งานทีม</button>
+</nav>
+<iframe id="migrate" role="tabpanel" aria-labelledby="t-migrate" title="Migrate / Deploy" src="/migrate"></iframe>
+<iframe id="monitor" role="tabpanel" aria-labelledby="t-monitor" title="งานทีม" src="/monitor/"></iframe>
+<script>
+  // ทั้ง 2 แท็บโหลดค้างไว้ สลับแค่ซ่อน/โชว์ log ที่กำลัง stream จึงไม่หาย · แท็บที่เปิดอยู่เก็บใน #hash รีเฟรชแล้วอยู่แท็บเดิม
+  const tabs = [...document.querySelectorAll('[role=tab]')];
+  function show() {
+    const cur = location.hash === '#monitor' ? 'monitor' : 'migrate';
+    for (const t of tabs) {
+      const id = t.getAttribute('aria-controls');
+      t.setAttribute('aria-selected', String(id === cur));
+      document.getElementById(id).hidden = id !== cur;
+    }
+  }
+  for (const t of tabs) t.onclick = () => location.replace('#' + t.getAttribute('aria-controls'));
+  addEventListener('hashchange', show);
+  show();
+</script>
+</body>
+</html>

@@ -1,0 +1,83 @@
+package main
+
+import (
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func TestReposAndBranch(t *testing.T) {
+	*root = t.TempDir()
+	svc := filepath.Join(*root, "mcop-service-x")
+	os.MkdirAll(filepath.Join(svc, ".git"), 0o755)
+	os.MkdirAll(filepath.Join(svc, "database", "migrations"), 0o755)
+	os.MkdirAll(filepath.Join(svc, "database", "seeders"), 0o755)
+	os.MkdirAll(filepath.Join(*root, "not-a-service"), 0o755)
+	for _, f := range []string{".env", ".env.example", ".env.stg", ".env.sctp", ".env.staging.local.example"} {
+		os.WriteFile(filepath.Join(svc, f), nil, 0o600)
+	}
+	if got := repos(); len(got) != 1 || !slices.Equal(got[0].Envs, []string{"sctp", "stg"}) || !got[0].Seed {
+		t.Fatalf("repos() = %+v", got)
+	}
+	for b, ok := range map[string]bool{"develop": true, "specs/v0.3.2": true, "-x": false, "a b": false, "a/../b": false, "x;rm": false} {
+		if validBranch(b) != ok {
+			t.Errorf("validBranch(%q) != %v", b, ok)
+		}
+	}
+}
+
+// TestGate: เครื่องอื่นใน LAN / DNS rebinding เข้าได้แค่ /monitor/ · tag env บันทึกลงไฟล์เรียงตามลำดับ env
+func TestGate(t *testing.T) {
+	monitorDir = t.TempDir()
+	os.MkdirAll(filepath.Join(monitorDir, "public"), 0o755)
+	os.WriteFile(filepath.Join(monitorDir, "public", "data.json"), []byte(`{}`), 0o644)
+	h := handler()
+	do := func(method, target, remote, host, body string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, target, strings.NewReader(body))
+		r.RemoteAddr, r.Host = remote, host
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	const me, lan = "127.0.0.1:5555", "192.168.1.9:5555"
+	for _, c := range []struct {
+		method, target, remote, host string
+		code                         int
+	}{
+		{"GET", "/", me, "127.0.0.1:8765", 200},
+		{"GET", "/api/repos", me, "localhost:8765", 200},
+		{"GET", "/api/repos", lan, "192.168.1.5:8765", 302},
+		{"POST", "/api/run", lan, "192.168.1.5:8765", 302},
+		{"GET", "/api/repos", me, "evil.com:8765", 302},      // DNS rebinding
+		{"GET", "/monitor/../api/repos", lan, "x:8765", 301}, // mux แค่ redirect ไป /api/repos ซึ่งโดนด่านอีกรอบ
+		{"GET", "/monitor/data.json", lan, "192.168.1.5:8765", 200},
+	} {
+		if w := do(c.method, c.target, c.remote, c.host, ""); w.Code != c.code {
+			t.Errorf("%s %s from %s host %s = %d, want %d", c.method, c.target, c.remote, c.host, w.Code, c.code)
+		}
+	}
+	env := func(body string) string {
+		return strings.TrimSpace(do("POST", "/monitor/env", lan, "192.168.1.5:8765", body).Body.String())
+	}
+	env(`{"id":"KC1","env":"uat","on":true}`)
+	if got := env(`{"id":"KC1","env":"dev","on":true}`); got != `{"KC1":["dev","uat"]}` {
+		t.Errorf("env tick = %s", got)
+	}
+	if got := env(`{"id":"KC1","env":"dev","on":false}`); got != `{"KC1":["uat"]}` {
+		t.Errorf("env untick = %s", got)
+	}
+	if w := do("POST", "/monitor/env", lan, "192.168.1.5:8765", `{"id":"../x","env":"dev","on":true}`); w.Code != 400 {
+		t.Errorf("bad id = %d", w.Code)
+	}
+}
+
+func TestCleanEnv(t *testing.T) {
+	t.Setenv("Path", `C:\Go\bin`)
+	t.Setenv("DATABASE_SQL__HOST", "prod-db")
+	if env := cleanEnv(); !slices.Contains(env, `Path=C:\Go\bin`) || slices.Contains(env, "DATABASE_SQL__HOST=prod-db") {
+		t.Fatalf("cleanEnv() = %v", env)
+	}
+}

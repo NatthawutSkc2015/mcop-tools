@@ -1,8 +1,9 @@
 // mcop-migrate-ui: หน้าเว็บ local กดรัน `go run . db <status|migrate|rollback|seed>` ของ mcop-service-*
 // ด้วยโค้ดจาก origin/<branch> + ไฟล์ .env.<env> ของ repo นั้น
 // โดยใช้ git worktree ชั่วคราว จึงไม่ switch branch หรือแตะไฟล์ที่กำลังแก้อยู่ (deploy ข้าม branch อยู่ใน deploy.go)
+// แท็บงานทีมอยู่ใน monitor.go · หน้า / = ../tabs.html ที่มี 2 แท็บ
 //
-//	go run .                 # root = ../.. , เปิด http://127.0.0.1:7788
+//	go run .                 # root = ../.. , เปิด http://127.0.0.1:8765
 //	go run . -root ~/x/Grit
 package main
 
@@ -22,6 +23,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"time"
 )
 
 //go:embed index.html
@@ -29,7 +31,7 @@ var page []byte
 
 var (
 	root     = flag.String("root", "../..", "โฟลเดอร์ที่มี service repos")
-	addr     = flag.String("addr", "127.0.0.1:7788", "listen address (local เท่านั้น)")
+	addr     = flag.String("addr", ":8765", "listen address (LAN เห็นแค่แท็บงานทีม)")
 	envRe    = regexp.MustCompile(`^[a-z0-9]+$`)
 	branchRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]*$`)
 	cmds     = []string{"status", "migrate", "rollback", "seed"}
@@ -178,32 +180,51 @@ func run(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintln(out, "\n✔ จบ  (คำสั่ง db ของ service คืน exit 0 แม้ error ให้ดู log ด้านบนด้วย)")
 }
 
-func main() {
-	flag.Parse()
-	*root, _ = filepath.Abs(*root)
+// handler: migrate/deploy ใช้ได้เฉพาะเครื่องนี้ที่เปิดผ่าน 127.0.0.1/localhost
+// (RemoteAddr กันเครื่องอื่นใน LAN, Host กัน DNS rebinding) ที่เหลือเห็นแค่ /monitor/
+func handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) { http.ServeFile(w, r, "../tabs.html") })
+	mux.HandleFunc("GET /migrate", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(page)
 	})
 	mux.HandleFunc("GET /api/repos", func(w http.ResponseWriter, _ *http.Request) { json.NewEncoder(w).Encode(repos()) })
 	mux.HandleFunc("POST /api/run", run)
 	mux.HandleFunc("POST /api/deploy", deploy)
-	mux.HandleFunc("POST /api/drift", driftHandler)   // POST: ให้ CrossOriginProtection กันเว็บอื่นสั่ง fetch
-	h := http.NewCrossOriginProtection().Handler(mux) // กันเว็บอื่นยิง POST มาที่ localhost
+	mux.HandleFunc("POST /api/drift", driftHandler) // POST: ให้ CrossOriginProtection กันเว็บอื่นสั่ง fetch
+	mux.Handle("GET /monitor/", http.StripPrefix("/monitor", http.FileServer(http.Dir(filepath.Join(monitorDir, "public")))))
+	mux.HandleFunc("POST /monitor/sync", syncHandler)
+	mux.HandleFunc("POST /monitor/env", envHandler)
+	h := http.NewCrossOriginProtection().Handler(mux) // กันเว็บอื่นยิง POST มาที่เครื่องนี้
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ip, _, _ := net.SplitHostPort(r.RemoteAddr)
+		host, _, _ := net.SplitHostPort(r.Host)
+		local := net.ParseIP(ip).IsLoopback() && (host == "127.0.0.1" || host == "localhost")
+		if !local && !strings.HasPrefix(r.URL.Path, "/monitor/") { // path มี .. ไม่หลุด: mux redirect ไป path สะอาดแล้วเข้าด่านนี้ใหม่
+			http.Redirect(w, r, "/monitor/", http.StatusFound)
+			return
+		}
+		h.ServeHTTP(w, r)
+	})
+}
 
+func main() {
+	flag.Parse()
+	*root, _ = filepath.Abs(*root)
 	ln, err := net.Listen("tcp", *addr)
 	if err != nil {
 		log.Fatal(err)
 	}
-	url := "http://" + *addr
+	go func() {
+		for {
+			pull()
+			time.Sleep(time.Minute)
+		}
+	}()
+	_, port, _ := net.SplitHostPort(*addr)
+	url := "http://127.0.0.1:" + port
 	log.Printf("root=%s  →  %s", *root, url)
 	openURL(url)
-	log.Fatal(http.Serve(ln, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Host != *addr { // กัน DNS rebinding
-			http.Error(w, "ใช้ "+url, http.StatusForbidden)
-			return
-		}
-		h.ServeHTTP(w, r)
-	})))
+	log.Fatal(http.Serve(ln, handler()))
 }
