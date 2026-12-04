@@ -1,0 +1,19 @@
+cd "$(dirname "$0")"
+
+printf 'Select Keycloak:\n  1) SCTP — https://auth-sctp.stayx.men\n  2) FSCP — https://auth-fscp.stayx.men\n'
+read -rp 'Choice [1]: ' choice
+case "${choice:-1}" in
+  1) KEYCLOAK_URL=https://auth-sctp.stayx.men ;;
+  2) KEYCLOAK_URL=https://auth-fscp.stayx.men ;;
+  *) echo 'Invalid choice' >&2; exit 2 ;;
+esac
+
+read -rp 'Keycloak admin username [admin]: ' KEYCLOAK_ADMIN
+KEYCLOAK_ADMIN=${KEYCLOAK_ADMIN:-admin}
+read -rsp 'Keycloak admin password: ' KEYCLOAK_ADMIN_PASSWORD
+echo
+export KEYCLOAK_URL KEYCLOAK_ADMIN KEYCLOAK_ADMIN_PASSWORD
+
+KEYCLOAK_REALM=mcop-staff ./add-keycloak-realm-roles.sh
+
+unset KEYCLOAK_ADMIN_PASSWORD
