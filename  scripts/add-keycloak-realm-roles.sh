@@ -1,10 +1,29 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-KEYCLOAK_URL=${KEYCLOAK_URL:-https://auth-sctp.stayx.men}
-KEYCLOAK_REALM=${KEYCLOAK_REALM:-mcop-staff}
-: "${KEYCLOAK_ADMIN:?Set KEYCLOAK_ADMIN}"
-: "${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD}"
+if [[ -z "${KEYCLOAK_URL:-}" ]]; then
+  printf 'Select Keycloak:\n  1) SCTP — https://auth-sctp.stayx.men\n  2) FSCP — https://auth-fscp.stayx.men\n  3) MCOP — https://kc-mcop.stayx.men\n'
+  read -rp 'Choice [1]: ' choice
+  case "${choice:-1}" in
+    1) KEYCLOAK_URL=https://auth-sctp.stayx.men ;;
+    2) KEYCLOAK_URL=https://auth-fscp.stayx.men ;;
+    3) KEYCLOAK_URL=https://kc-mcop.stayx.men ;;
+    *) echo 'Invalid choice' >&2; exit 2 ;;
+  esac
+fi
+
+if [[ -z "${KEYCLOAK_ADMIN:-}" ]]; then
+  read -rp 'Keycloak admin username [admin]: ' KEYCLOAK_ADMIN
+  KEYCLOAK_ADMIN=${KEYCLOAK_ADMIN:-admin}
+fi
+if [[ -z "${KEYCLOAK_ADMIN_PASSWORD:-}" ]]; then
+  read -rsp 'Keycloak admin password: ' KEYCLOAK_ADMIN_PASSWORD
+  echo
+fi
+if [[ -z "${KEYCLOAK_REALM:-}" ]]; then
+  read -rp 'Target realm [mcop-staff]: ' KEYCLOAK_REALM
+  KEYCLOAK_REALM=${KEYCLOAK_REALM:-mcop-staff}
+fi
 
 if (( $# == 0 )); then
   set -- \
