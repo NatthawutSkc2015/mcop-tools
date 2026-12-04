@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"log"
@@ -15,6 +16,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -30,17 +32,39 @@ var (
 	failing       bool // log แค่ครั้งแรกที่ซิงค์พัง ไม่ให้ log ของ migrate จมทุกนาทีตอนเน็ตหลุด
 )
 
+func pythonCandidates(goos string) [][]string {
+	candidates := [][]string{{"python3"}, {"python"}}
+	if goos == "windows" {
+		return [][]string{{"py", "-3"}, {"python"}, {"python3"}}
+	}
+	return candidates
+}
+
+func pythonCommand() (string, []string, error) {
+	for _, candidate := range pythonCandidates(runtime.GOOS) {
+		if path, err := exec.LookPath(candidate[0]); err == nil {
+			return path, candidate[1:], nil
+		}
+	}
+	return "", nil, fmt.Errorf("ไม่พบ Python 3 ใน PATH (Windows: ติดตั้ง Python แล้วเลือก Add python.exe to PATH)")
+}
+
 // pull: รัน build.py ทีละครั้ง (loop กับปุ่มซิงค์จะไม่เขียน data.json พร้อมกัน) คืนบรรทัดสุดท้าย เช่น "CHANGED 120"
-// ponytail: ข้ามถ้าเพิ่งดึงสำเร็จไม่ถึง 10 วิ กันคนกดรัวจน Google บล็อก · ต้องมี python3 ใน PATH (port build.py เป็น Go ถ้าเครื่องที่รันไม่มี)
+// ponytail: ข้ามถ้าเพิ่งดึงสำเร็จไม่ถึง 10 วิ กันคนกดรัวจน Google บล็อก · port build.py เป็น Go ถ้าไม่ต้องการพึ่ง Python
 func pull() (string, error) {
 	pullMu.Lock()
 	defer pullMu.Unlock()
 	if time.Since(lastPull) < 10*time.Second {
 		return "RECENT", nil
 	}
+	python, args, err := pythonCommand()
+	if err != nil {
+		return err.Error(), err
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "python3", "-I", filepath.Join(monitorDir, "build.py")).CombinedOutput()
+	args = append(args, "-I", filepath.Join(monitorDir, "build.py"))
+	out, err := exec.CommandContext(ctx, python, args...).CombinedOutput()
 	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
 	msg := lines[len(lines)-1]
 	if err != nil {

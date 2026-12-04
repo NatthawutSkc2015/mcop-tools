@@ -339,7 +339,7 @@ $("sync").addEventListener("click",async e=>{
     const r=await fetch("sync",{method:"POST"}),msg=await r.text();
     if(!r.ok)throw new Error(msg);
     await load();b.textContent=msg.startsWith("CHANGED")?"อัปเดตแล้ว":"ล่าสุดแล้ว";
-  }catch(err){b.textContent="ซิงค์ไม่ได้ ลองใหม่"}
+  }catch(err){b.textContent="ซิงค์ไม่ได้";$("stamp").textContent=String(err.message||err).trim()||"ซิงค์ไม่ได้ ลองใหม่"}
   setTimeout(()=>{b.disabled=false;b.textContent="ซิงค์"},2500);
 });
 

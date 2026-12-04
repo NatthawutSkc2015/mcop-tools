@@ -76,6 +76,15 @@ func TestGate(t *testing.T) {
 	}
 }
 
+func TestPythonCandidates(t *testing.T) {
+	if got := pythonCandidates("windows"); !slices.Equal(got[0], []string{"py", "-3"}) || !slices.Equal(got[1], []string{"python"}) || !slices.Equal(got[2], []string{"python3"}) {
+		t.Fatalf("Windows Python candidates = %v", got)
+	}
+	if got := pythonCandidates("darwin"); len(got) != 2 || !slices.Equal(got[0], []string{"python3"}) {
+		t.Fatalf("macOS Python candidates = %v", got)
+	}
+}
+
 func TestCleanEnv(t *testing.T) {
 	t.Setenv("Path", `C:\Go\bin`)
 	t.Setenv("DATABASE_SQL__HOST", "prod-db")
