@@ -76,6 +76,39 @@ func TestGate(t *testing.T) {
 	}
 }
 
+// TestReportIcon: เปลี่ยน icon = แก้ name: + rename ไฟล์ · icon แปลก / path หลุดออกนอก API Spec = 400
+func TestReportIcon(t *testing.T) {
+	*root = t.TempDir()
+	dir := filepath.Join(specRoot(), "api-auth", "Account")
+	os.MkdirAll(dir, 0o755)
+	os.WriteFile(filepath.Join(dir, "🟡 🚑 list.bru"), []byte("meta {\r\n  name: 🟡 🚑 list\r\n  seq: 1\r\n}\r\n"), 0o644)
+	h := handler()
+	post := func(body string) int {
+		r := httptest.NewRequest("POST", "/api/report/icon", strings.NewReader(body))
+		r.RemoteAddr, r.Host = "127.0.0.1:5555", "127.0.0.1:8765"
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	if c := post(`{"file":"api-auth/Account/🟡 🚑 list.bru","icon":"♻️"}`); c != 200 {
+		t.Fatalf("set icon = %d", c)
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, "♻️ list.bru")); err != nil || string(b) != "meta {\r\n  name: ♻️ list\r\n  seq: 1\r\n}\r\n" {
+		t.Fatalf("after set = %q, %v", b, err)
+	}
+	if c := post(`{"file":"api-auth/Account/♻️ list.bru","icon":""}`); c != 200 {
+		t.Fatalf("remove icon = %d", c)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "list.bru")); !strings.Contains(string(b), "  name: list\r\n") {
+		t.Fatalf("after remove = %q", b)
+	}
+	for _, body := range []string{`{"file":"api-auth/Account/list.bru","icon":"🍕"}`, `{"file":"../x.bru","icon":"🔷"}`, `{"file":"/etc/x.bru","icon":"🔷"}`} {
+		if c := post(body); c != 400 {
+			t.Errorf("%s = %d, want 400", body, c)
+		}
+	}
+}
+
 func TestPythonCandidates(t *testing.T) {
 	if got := pythonCandidates("windows"); !slices.Equal(got[0], []string{"py", "-3"}) || !slices.Equal(got[1], []string{"python"}) || !slices.Equal(got[2], []string{"python3"}) {
 		t.Fatalf("Windows Python candidates = %v", got)

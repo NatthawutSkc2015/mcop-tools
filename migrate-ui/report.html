@@ -42,6 +42,12 @@
   tbody:nth-of-type(even) td:first-child { box-shadow:inset 3px 0 0 #a1a1aa; }
   .path { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px; max-width:0; width:45%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .dir { color:var(--muted); font-size:12.5px; }
+  /* ปุ่มเปลี่ยน icon: โชว์ emoji · select โปร่งใสทับอยู่ กดแล้วได้ dropdown ของเครื่องพร้อมความหมายเต็ม */
+  .pick { position:relative; display:inline-grid; place-items:center; width:30px; height:28px; margin:-4px 6px -4px 0; vertical-align:middle; border:1px solid var(--line); border-radius:8px; background:var(--chip); }
+  .pick:hover { border-color:var(--accent); }
+  .pick:has(:focus-visible) { outline:2px solid var(--accent); outline-offset:2px; }
+  .pick:has(:disabled) { opacity:.5; }
+  .pick select { position:absolute; inset:0; width:100%; opacity:0; cursor:pointer; }
   .empty { padding:14px; color:var(--muted); }
   [hidden] { display:none !important; }
 </style>
@@ -61,7 +67,14 @@
 const DOMS = ["Finance","Account","HRM","Welfare","Supply","Member","Event","Meeting","Notification","Sarabun","Investment","Other"];
 let data = [], dom = "", q = "";
 
-function esc(s){ return (s||"").replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+function esc(s){ return (s||"").replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+// dropdown icon: ตัวเลือกมาจากกลุ่มที่ server ส่งมา (ลำดับ + ความหมายเดียวกับหัวการ์ด)
+function pick(cur, it){
+  const opts = data.map(g => `<option value="${g.icon}"${g.icon===cur?" selected":""}>${g.icon} ${esc(g.label)}</option>`).join("")
+    + `<option value="">— เอา icon ออก</option>`;
+  return `<label class="pick">${cur}<select data-f="${esc(it.file)}" data-cur="${cur}" aria-label="เปลี่ยน icon ของ ${esc(it.base)}" title="เปลี่ยน icon">${opts}</select></label>`;
+}
 
 function render(){
   const ql = q.trim().toLowerCase();
@@ -82,7 +95,7 @@ function render(){
       + [...Map.groupBy(items, it => it.dir)].map(([, its]) => `<tbody>`
           + its.map(it => `<tr><td><span class="m ${esc(it.method)}">${esc(it.method)}</span></td>`
               + `<td class="path" title="${esc(it.path)}">${esc(it.path)}</td>`
-              + `<td class="dir">${esc(it.dir)}</td><td>${esc(it.name)}</td></tr>`).join("")
+              + `<td class="dir">${esc(it.dir)}</td><td>${pick(g.icon, it)}${esc(it.base)}</td></tr>`).join("")
           + `</tbody>`).join("")
       + `</table>`;
     list.appendChild(d);
@@ -117,6 +130,24 @@ async function load(){
     sync.disabled = false;
   }
 }
+
+document.getElementById("list").onchange = async e => {
+  const s = e.target;
+  if (!s.matches(".pick select")) return;
+  s.disabled = true;
+  setStatus("กำลังเปลี่ยน icon…");
+  try {
+    const r = await fetch("/api/report/icon", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ file: s.dataset.f, icon: s.value }) });
+    if (!r.ok) throw new Error(await r.text());
+    const res = await r.json();
+    await load(); // แถวย้ายไปกลุ่มใหม่ตาม icon
+    setStatus(`เปลี่ยนแล้ว: ${res.name} (ยังไม่ commit ใน mcop-api-spec)`, "ok");
+  } catch (err) {
+    s.value = s.dataset.cur; s.disabled = false;
+    setStatus(`เปลี่ยนไม่ได้: ${String(err.message || err).trim()}`, "err");
+  }
+};
 
 sync.onclick = load;
 document.getElementById("q").oninput = e => { q = e.target.value; render(); };
