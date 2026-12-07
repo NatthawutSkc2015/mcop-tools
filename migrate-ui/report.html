@@ -7,30 +7,32 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap">
 <style>
   /* ธีมเดียวกับแท็บอื่น (job-monitor/index.html) */
-  :root { color-scheme: light dark; --bg:#f4f6fa; --card:#fff; --fg:#1f2937; --muted:#6b7280; --line:#e3e7ef; --chip:#eef0f4; --accent:#1f5fd6; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#070b12; --card:#17243a; --fg:#e5e7eb; --muted:#9aa4b5; --line:#3b4f6d; --chip:#262e41; --accent:#7eaaf6; } }
+  :root { color-scheme: dark; --bg:#0d1120; --card:#232b48; --fg:#eef1fb; --muted:#98a1c8; --line:#333d63; --line-strong:#6a78a8; --chip:#2e375a; --accent:#3fd8c4; --grad:linear-gradient(90deg,#00d1a7,#0aa8d8); --on-grad:#0d1226; --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 12px rgba(0,0,0,.25); }
   * { box-sizing: border-box; }
-  body { margin:0; padding:16px; background:var(--bg); color:var(--fg); font:15px/1.5 Sarabun,system-ui,-apple-system,"Segoe UI",sans-serif; }
-  header { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
-  h1 { font-size:18px; margin:0; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 Sarabun,system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:1600px; margin:0 auto; padding:24px 16px 48px; display:grid; gap:16px; }
+  header { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  h1 { font-size:1.5rem; margin:0; }
   button { font:inherit; }
-  #sync { padding:5px 12px; border:1px solid var(--line); border-radius:7px; background:var(--card); color:var(--fg); cursor:pointer; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  #sync { height:40px; padding:0 14px; font-weight:600; border:1px solid var(--line-strong); border-radius:10px; background:var(--card); color:var(--fg); cursor:pointer; }
   #sync:hover { border-color:var(--accent); color:var(--accent); }
   #sync:disabled { opacity:.6; cursor:default; }
   .status { font-size:13px; color:var(--muted); }
-  .status.ok { color:#0ca30c; }
-  .status.err { color:#c62828; }
-  #q { flex:1; min-width:180px; padding:6px 10px; border:1px solid var(--line); border-radius:7px; background:var(--card); color:var(--fg); }
-  .tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
+  .status.ok { color:#2ee6a6; }
+  .status.err { color:#ff6b81; }
+  #q { flex:1; min-width:180px; height:40px; padding:0 10px; font:inherit; border:1px solid var(--line-strong); border-radius:10px; background:var(--card); color:var(--fg); }
+  .tabs { display:flex; gap:6px; flex-wrap:wrap; }
+  #list { display:grid; gap:16px; }
   .tabs button { padding:6px 12px; border:1px solid var(--line); border-radius:999px; background:var(--card); color:var(--fg); cursor:pointer; }
-  .tabs button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
-  .group { background:var(--card); border:1px solid var(--line); border-radius:10px; margin-bottom:12px; overflow:hidden; }
-  .group > summary { list-style:none; cursor:pointer; padding:10px 14px; display:flex; align-items:center; gap:10px; font-weight:600; }
+  .tabs button.on { background:var(--grad); border-color:transparent; color:var(--on-grad); font-weight:600; }
+  .group { background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow); overflow:hidden; }
+  .group > summary { list-style:none; cursor:pointer; padding:14px 16px; display:flex; align-items:center; gap:10px; font-weight:600; }
   .group > summary::-webkit-details-marker { display:none; }
   .group .ico { font-size:18px; }
   .group .n { margin-left:auto; background:var(--chip); border-radius:999px; padding:1px 10px; font-size:13px; color:var(--muted); }
   table { width:100%; border-collapse:collapse; font-size:13.5px; }
-  th, td { text-align:left; padding:7px 14px; border-top:1px solid var(--line); vertical-align:top; }
+  th, td { text-align:left; padding:10px 16px; border-top:1px solid var(--line); vertical-align:top; }
   th { color:var(--muted); font-weight:600; position:sticky; top:0; background:var(--card); }
   .m { font-weight:700; font-size:11px; padding:2px 6px; border-radius:5px; color:#fff; white-space:nowrap; }
   .GET{background:#2a78d6} .POST{background:#0ca30c} .PUT{background:#d98a00} .PATCH{background:#8a5300} .DELETE{background:#c62828} .WS{background:#8a5cc4} .m:empty{background:#b8c0cc}
@@ -41,6 +43,7 @@
 </style>
 </head>
 <body>
+<main>
 <header>
   <h1>API Report</h1>
   <button id="sync" type="button">รีเฟรช</button>
@@ -49,6 +52,7 @@
 </header>
 <div class="tabs" id="doms"></div>
 <div id="list"><p class="empty">กำลังโหลด…</p></div>
+</main>
 <script>
 const DOMS = ["Finance","Account","HRM","Welfare","Supply","Member","Event","Meeting","Notification","Sarabun","Investment","Other"];
 let data = [], dom = "", q = "";

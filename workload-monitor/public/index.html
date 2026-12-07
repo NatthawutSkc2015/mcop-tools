@@ -9,18 +9,16 @@
 /* Layout: one summary line, one card per person, then the list of open tasks */
 /* base colors + font = theme of job-monitor/index.html (shared by all tabs); status/chart colors below are this page's own */
 :root{
-  --bg:#f4f6fa; --card:#fff; --ink:#1f2937; --ink-2:#374151; --muted:#6b7280; --line:#e3e7ef; --chip:#eef0f4; --focus:#1f5fd6;
-  --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
-  --late:#c62828; --late-bg:#fdecec; --late-solid:#d03b3b; --on-solid:#fff;
-  --blk:#8a5300; --blk-bg:#fff5dd; --blk-solid:#fab219; --on-warn:#151b26; --bug:#6b3fc4; --bug-bg:#efe8fc;
-  --s6:#0ca30c; --s0:#86b6ef; --s1:#5598e7; --s2:#2a78d6; --s3:#1c5cab; --s5:#0d366b; --s4:#fab219; --sx:#b8c0cc;
+  color-scheme:dark;
+  --bg:#0d1120; --card:#232b48; --ink:#eef1fb; --ink-2:#c5cbe3; --muted:#98a1c8; --line:#333d63; --chip:#2e375a; --focus:#3fd8c4;
+  --grad:linear-gradient(90deg,#00d1a7,#0aa8d8); --on-grad:#0d1226;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 12px rgba(0,0,0,.25);
+  --late:#ff6b81; --late-bg:#3e2340; --late-solid:#d03b3b; --on-solid:#fff;
+  --blk:#fbbf24; --blk-bg:#3a3226; --blk-solid:#fab219; --on-warn:#151b26; --bug:#c4b2f5; --bug-bg:#2e2547;
+  /* stages: violet ramp dark (not started) -> light (near done), validated vs --chip track; done = theme teal */
+  --s6:#00d1a7; --s0:#724ed8; --s1:#8b6bf7; --s2:#a491ff; --s3:#c0b6ff; --s5:#ddd9ff; --s4:#fab219; --sx:#6a78a8;
   --f:Sarabun,system-ui,-apple-system,"Segoe UI",sans-serif;
 }
-@media (prefers-color-scheme:dark){:root{
-  --bg:#070b12; --card:#17243a; --ink:#e5e7eb; --ink-2:#d1d5db; --muted:#9aa4b5; --line:#3b4f6d; --chip:#262e41; --focus:#7eaaf6;
-  --shadow:0 1px 2px rgba(0,0,0,.4),0 1px 3px rgba(0,0,0,.5);
-  --late:#f28b8b; --late-bg:#3a1d21; --blk:#f5c15a; --blk-bg:#3a2e14; --bug:#c4b2f5; --bug-bg:#2e2547;
-  --s0:#184f95; --s1:#256abf; --s2:#3987e5; --s3:#6da7ec; --s5:#b7d3f6; --sx:#4a5466; color-scheme:dark}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--f);font-variant-numeric:tabular-nums}
 .wrap{max-width:1600px;margin:0 auto;padding-block:28px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:24px}
@@ -80,7 +78,7 @@ header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:cen
 .chips{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(5.5rem,1fr);gap:6px}
 @media (max-width:700px){.chips{grid-auto-flow:row;grid-template-columns:repeat(3,1fr);width:100%}}
 .chips button{text-align:center;font-size:.82rem;padding:3px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink-2);cursor:pointer}
-.chips button[aria-pressed="true"]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.chips button[aria-pressed="true"]{background:var(--grad);color:var(--on-grad);border-color:transparent;font-weight:600}
 .tbl{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:.88rem;min-width:620px}
 th{text-align:left;font-weight:500;font-size:.8rem;color:var(--muted);padding:10px 16px;border-bottom:1px solid var(--line)}
@@ -116,8 +114,9 @@ td.why .none{color:var(--muted)}
 [hidden]{display:none!important}
 .tabs{display:flex;flex-wrap:wrap;gap:2px;background:var(--chip);padding:3px;border-radius:10px}
 .tabs button{border:0;background:none;padding:5px 12px;border-radius:8px;font-size:.88rem;color:var(--ink-2);cursor:pointer}
-.tabs button[aria-pressed="true"]{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.tabs button[aria-pressed="true"]{background:var(--grad);color:var(--on-grad);font-weight:600}
 .tabs span{color:var(--muted);font-weight:400;margin-left:2px}
+.tabs button[aria-pressed="true"] span{color:inherit}
 .list-f{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
 .badge.bug{background:var(--bug-bg);color:var(--bug)}
 .badge.api{background:var(--chip);color:var(--ink-2)}
@@ -125,12 +124,11 @@ td.why .none{color:var(--muted)}
 /* deploy tags, ticked on the page (server.py -> envs.json) */
 .envs{display:inline-flex;gap:3px}
 .env{font-size:.75rem;padding:3px 8px;border-radius:6px;border:1px solid var(--line);background:none;color:var(--muted);cursor:pointer}
-.env[aria-pressed="true"]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.env[aria-pressed="true"]{background:var(--grad);color:var(--on-grad);border-color:transparent}
 .env:disabled{opacity:.5;cursor:default}
 .search{font:inherit;font-size:.85rem;height:32px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:11rem}
 /* weekly done chart: one stacked column per week, a color per person (palette validated light+dark) */
-:root{--p1:#2a78d6;--p2:#eb6834;--p3:#1baf7a;--p4:#eda100;--p5:#e87ba4}
-@media (prefers-color-scheme:dark){:root{--p1:#3987e5;--p2:#d95926;--p3:#199e70;--p4:#c98500;--p5:#d55181}}
+:root{--p1:#8b6cf7;--p2:#d95926;--p3:#00a88a;--p4:#c98500;--p5:#d55181}
 .chart{padding:16px;display:grid;gap:12px}
 .ch-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:8px 16px}
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82rem;color:var(--ink-2)}
