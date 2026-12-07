@@ -25,10 +25,12 @@
   <button type="button" role="tab" id="t-migrate" aria-controls="migrate">Migrate / Deploy</button>
   <button type="button" role="tab" id="t-monitor" aria-controls="monitor">งานทีม</button>
   <button type="button" role="tab" id="t-jobs" aria-controls="jobs">Jobs</button>
+  <button type="button" role="tab" id="t-report" aria-controls="report">API Report</button>
 </nav>
 <iframe id="migrate" role="tabpanel" aria-labelledby="t-migrate" title="Migrate / Deploy" src="/migrate"></iframe>
 <iframe id="monitor" role="tabpanel" aria-labelledby="t-monitor" title="งานทีม" src="/monitor/"></iframe>
 <iframe id="jobs" role="tabpanel" aria-labelledby="t-jobs" title="Jobs" src="/jobs/"></iframe>
+<iframe id="report" role="tabpanel" aria-labelledby="t-report" title="API Report" src="/report"></iframe>
 <script>
   // ทุกแท็บโหลดค้างไว้ สลับแค่ซ่อน/โชว์ log ที่กำลัง stream จึงไม่หาย · แท็บที่เปิดอยู่เก็บใน #hash รีเฟรชแล้วอยู่แท็บเดิม
   const tabs = [...document.querySelectorAll('[role=tab]')];

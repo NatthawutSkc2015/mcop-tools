@@ -192,6 +192,11 @@ func handler() http.Handler {
 		w.Write(page)
 	})
 	mux.HandleFunc("GET /api/repos", func(w http.ResponseWriter, _ *http.Request) { json.NewEncoder(w).Encode(repos()) })
+	mux.HandleFunc("GET /report", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write(reportPage)
+	})
+	mux.HandleFunc("GET /api/report", reportData)
 	mux.HandleFunc("POST /api/run", run)
 	mux.HandleFunc("POST /api/deploy", deploy)
 	mux.HandleFunc("POST /api/drift", driftHandler) // POST: ให้ CrossOriginProtection กันเว็บอื่นสั่ง fetch
