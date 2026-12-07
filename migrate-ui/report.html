@@ -26,6 +26,8 @@
   #list { display:grid; gap:16px; }
   .tabs button { padding:6px 12px; border:1px solid var(--line); border-radius:999px; background:var(--card); color:var(--fg); cursor:pointer; }
   .tabs button.on { background:var(--grad); border-color:transparent; color:var(--on-grad); font-weight:600; }
+  .tabs button span { margin-left:2px; color:var(--muted); font-weight:400; font-variant-numeric:tabular-nums; }
+  .tabs button.on span { color:inherit; }
   .group { background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow); overflow:hidden; }
   .group > summary { list-style:none; cursor:pointer; padding:14px 16px; display:flex; align-items:center; gap:10px; font-weight:600; }
   .group > summary::-webkit-details-marker { display:none; }
@@ -83,15 +85,16 @@ function pick(cur, it){
   return `<label class="pick">${cur}<select data-f="${esc(it.file)}" data-cur="${cur}" aria-label="เปลี่ยน icon ของ ${esc(it.base)}" title="เปลี่ยน icon">${opts}</select></label>`;
 }
 
+const hit = (it, ql) => !ql || (it.path+" "+it.name+" "+it.dir+" "+it.method).toLowerCase().includes(ql);
+
 function render(){
+  tabs(); // จำนวนบนปุ่มตามคำค้นปัจจุบัน
   const ql = q.trim().toLowerCase();
   const list = document.getElementById("list");
   list.innerHTML = "";
   let shown = 0;
   for (const g of data) {
-    const items = g.items.filter(it =>
-      (!dom || it.domain === dom) &&
-      (!ql || (it.path+" "+it.name+" "+it.dir+" "+it.method).toLowerCase().includes(ql)));
+    const items = g.items.filter(it => (!dom || it.domain === dom) && hit(it, ql));
     if (!items.length) continue;
     shown += items.length;
     const d = document.createElement("details");
@@ -111,10 +114,13 @@ function render(){
 }
 
 function tabs(){
-  const box = document.getElementById("doms");
-  const mk = (val,label) => `<button type="button" data-d="${val}" class="${dom===val?'on':''}">${label}</button>`;
-  box.innerHTML = mk("","ทั้งหมด") + DOMS.map(d => mk(d,d)).join("");
-  box.onclick = e => { const b = e.target.closest("button"); if(!b) return; dom = b.dataset.d; tabs(); render(); };
+  const box = document.getElementById("doms"), ql = q.trim().toLowerCase(), n = {};
+  // นับแถวแบบเดียวกับการ์ด (ชื่อที่มีหลาย icon นับทุกกลุ่ม) ยอดทั้งหมดจึงตรงกับ "โหลดสำเร็จ · N เส้น"
+  for (const g of data) for (const it of g.items) if (hit(it, ql)) n[it.domain] = (n[it.domain] || 0) + 1;
+  const all = Object.values(n).reduce((a, b) => a + b, 0);
+  const mk = (val,label,c) => `<button type="button" data-d="${val}" class="${dom===val?'on':''}">${label}${data.length ? ` <span>${c || 0}</span>` : ""}</button>`;
+  box.innerHTML = mk("","ทั้งหมด",all) + DOMS.map(d => mk(d,d,n[d])).join("");
+  box.onclick = e => { const b = e.target.closest("button"); if(!b) return; dom = b.dataset.d; render(); };
 }
 
 const sync = document.getElementById("sync"), status = document.getElementById("status");
