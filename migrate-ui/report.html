@@ -35,7 +35,7 @@
   .m { font-weight:700; font-size:11px; padding:2px 6px; border-radius:5px; color:#fff; white-space:nowrap; }
   .GET{background:#2a78d6} .POST{background:#0ca30c} .PUT{background:#d98a00} .PATCH{background:#8a5300} .DELETE{background:#c62828} .WS{background:#8a5cc4} .m:empty{background:#b8c0cc}
   .path { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px; max-width:0; width:45%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .dom { color:var(--muted); white-space:nowrap; }
+  .dir { color:var(--muted); font-size:12.5px; }
   .empty { padding:14px; color:var(--muted); }
   [hidden] { display:none !important; }
 </style>
@@ -50,7 +50,7 @@
 <div class="tabs" id="doms"></div>
 <div id="list"><p class="empty">กำลังโหลด…</p></div>
 <script>
-const DOMS = ["Finance","Account","HRM","Welfare","Supply","Member","Event","Meeting","Notification","Sarabun","Other"];
+const DOMS = ["Finance","Account","HRM","Welfare","Supply","Member","Event","Meeting","Notification","Sarabun","Investment","Other"];
 let data = [], dom = "", q = "";
 
 function esc(s){ return (s||"").replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
@@ -63,17 +63,17 @@ function render(){
   for (const g of data) {
     const items = g.items.filter(it =>
       (!dom || it.domain === dom) &&
-      (!ql || (it.path+" "+it.name+" "+it.domain+" "+it.method).toLowerCase().includes(ql)));
+      (!ql || (it.path+" "+it.name+" "+it.dir+" "+it.method).toLowerCase().includes(ql)));
     if (!items.length) continue;
     shown += items.length;
     const d = document.createElement("details");
     d.className = "group"; d.open = true;
     d.innerHTML = `<summary><span class="ico">${g.icon}</span><span>${esc(g.label)}</span>`
       + `<span class="n">${items.length}</span></summary>`
-      + `<table><thead><tr><th>Method</th><th>Path</th><th>ชื่อ</th><th>Domain</th></tr></thead><tbody>`
+      + `<table><thead><tr><th>Method</th><th>Path</th><th>Directory</th><th>Name</th></tr></thead><tbody>`
       + items.map(it => `<tr><td><span class="m ${esc(it.method)}">${esc(it.method)}</span></td>`
-          + `<td class="path" title="${esc(it.path)}">${esc(it.path)}</td><td>${esc(it.name)}</td>`
-          + `<td class="dom">${esc(it.domain)}</td></tr>`).join("")
+          + `<td class="path" title="${esc(it.path)}">${esc(it.path)}</td>`
+          + `<td class="dir">${esc(it.dir)}</td><td>${esc(it.name)}</td></tr>`).join("")
       + `</tbody></table>`;
     list.appendChild(d);
   }

@@ -27,7 +27,7 @@ var reportIcons = []struct{ Icon, Label string }{
 }
 
 // domain ที่จับจากชื่อโฟลเดอร์ (เทียบแบบไม่สนตัวพิมพ์ — เช่นโฟลเดอร์จริงชื่อ sarabun) · Welfare แยกเช็คก่อน, ที่เหลือ = Other
-var reportDomains = []string{"Finance", "Account", "HRM", "Supply", "Member", "Event", "Meeting", "Notification", "Sarabun"}
+var reportDomains = []string{"Finance", "Account", "HRM", "Supply", "Member", "Event", "Meeting", "Notification", "Sarabun", "Investment"}
 
 var (
 	bruName   = regexp.MustCompile(`(?m)^\s*name:\s*(.+)$`)
@@ -38,7 +38,17 @@ type reportItem struct {
 	Method string `json:"method"`
 	Path   string `json:"path"`
 	Name   string `json:"name"`
-	Domain string `json:"domain"`
+	Dir    string `json:"dir"`    // path โฟลเดอร์แบบ "api-auth > Finance > Latest > Me"
+	Domain string `json:"domain"` // ใช้กับปุ่มกรอง
+}
+
+// dirOf: โฟลเดอร์ที่ไฟล์อยู่ คั่นด้วย " > " (ตัดชื่อไฟล์ออก)
+func dirOf(rel string) string {
+	d := filepath.Dir(rel)
+	if d == "." {
+		return ""
+	}
+	return strings.ReplaceAll(d, string(os.PathSeparator), " > ")
 }
 
 type reportGroup struct {
@@ -106,7 +116,7 @@ func scanReport() []reportGroup {
 			path = strings.TrimSpace(mm[2])
 		}
 		rel, _ := filepath.Rel(rootDir, p)
-		item := reportItem{Method: method, Path: path, Name: name, Domain: domainOf(rel)}
+		item := reportItem{Method: method, Path: path, Name: name, Dir: dirOf(rel), Domain: domainOf(rel)}
 		for i, ic := range reportIcons {
 			if hasIcon(name, ic.Icon) {
 				groups[i].Items = append(groups[i].Items, item)
