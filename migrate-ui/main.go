@@ -186,7 +186,10 @@ func run(w http.ResponseWriter, r *http.Request) {
 // (RemoteAddr กันเครื่องอื่นใน LAN, Host กัน DNS rebinding) ที่เหลือเห็นแค่ /monitor/
 func handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) { http.ServeFile(w, r, "../tabs.html") })
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		http.ServeFile(w, r, "../tabs.html")
+	})
 	mux.HandleFunc("GET /migrate", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(page)
@@ -201,7 +204,12 @@ func handler() http.Handler {
 	mux.HandleFunc("POST /api/deploy", deploy)
 	mux.HandleFunc("POST /api/drift", driftHandler) // POST: ให้ CrossOriginProtection กันเว็บอื่นสั่ง fetch
 	mux.Handle("/jobs/", jobmonitor.Handler(*root)) // แท็บ Jobs อยู่ใน ../job-monitor (ใช้ password DB จริง จึงอยู่หลังด่านเฉพาะเครื่องนี้)
-	mux.Handle("GET /monitor/", http.StripPrefix("/monitor", http.FileServer(http.Dir(filepath.Join(monitorDir, "public")))))
+	files := http.StripPrefix("/monitor", http.FileServer(http.Dir(filepath.Join(monitorDir, "public"))))
+	mux.HandleFunc("GET /monitor/", func(w http.ResponseWriter, r *http.Request) {
+		// มี Last-Modified แต่ไม่มี Cache-Control = เบราว์เซอร์เดาเก็บ cache เอง iframe เลยค้างหน้าเก่าหลังแก้ไฟล์ · no-cache = เช็กทุกครั้ง (ไม่เปลี่ยนได้ 304)
+		w.Header().Set("Cache-Control", "no-cache")
+		files.ServeHTTP(w, r)
+	})
 	mux.HandleFunc("POST /monitor/sync", syncHandler)
 	mux.HandleFunc("POST /monitor/env", envHandler)
 	h := http.NewCrossOriginProtection().Handler(mux) // กันเว็บอื่นยิง POST มาที่เครื่องนี้

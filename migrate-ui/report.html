@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap">
 <style>
   /* ธีมเดียวกับแท็บอื่น (job-monitor/index.html) */
-  :root { color-scheme: dark; --bg:#0d1120; --card:#232b48; --fg:#eef1fb; --muted:#98a1c8; --line:#333d63; --line-strong:#6a78a8; --chip:#2e375a; --accent:#3fd8c4; --grad:linear-gradient(90deg,#00d1a7,#0aa8d8); --on-grad:#0d1226; --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 12px rgba(0,0,0,.25); }
+  :root { color-scheme: dark; --bg:#111113; --card:#1f1f23; --fg:#f4f4f5; --muted:#a1a1aa; --line:#34343a; --line-strong:#71717a; --chip:#2a2a2e; --accent:#3fd8c4; --grad:linear-gradient(90deg,#00d1a7,#0aa8d8); --on-grad:#09090b; --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 12px rgba(0,0,0,.25); }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 Sarabun,system-ui,-apple-system,"Segoe UI",sans-serif; }
   main { max-width:1600px; margin:0 auto; padding:24px 16px 48px; display:grid; gap:16px; }
@@ -36,10 +36,10 @@
   th { color:var(--muted); font-weight:600; position:sticky; top:0; background:var(--card); }
   .m { font-weight:700; font-size:11px; padding:2px 6px; border-radius:5px; color:#fff; white-space:nowrap; }
   .GET{background:#2a78d6} .POST{background:#0ca30c} .PUT{background:#d98a00} .PATCH{background:#8a5300} .DELETE{background:#c62828} .WS{background:#8a5cc4} .m:empty{background:#b8c0cc}
-  /* 1 tbody = 1 Directory · สลับสีกลุ่ม teal / violet */
-  tbody td:first-child { box-shadow:inset 3px 0 0 #00d1a7; }
-  tbody:nth-of-type(even) td { background:rgb(118 86 240 / .12); }
-  tbody:nth-of-type(even) td:first-child { box-shadow:inset 3px 0 0 #7656f0; }
+  /* 1 tbody = 1 Directory · สลับสีกลุ่มโทนเทา */
+  tbody td:first-child { box-shadow:inset 3px 0 0 #52525b; }
+  tbody:nth-of-type(even) td { background:rgb(255 255 255 / .05); }
+  tbody:nth-of-type(even) td:first-child { box-shadow:inset 3px 0 0 #a1a1aa; }
   .path { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px; max-width:0; width:45%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .dir { color:var(--muted); font-size:12.5px; }
   .empty { padding:14px; color:var(--muted); }
