@@ -28,9 +28,6 @@ var reportIcons = []struct{ Icon, Label string }{
 	{"❌", "ยกเลิกการใช้งานเส้นนี้"},
 }
 
-// noneIcon: sentinel ของกลุ่ม "ยังไม่จัดสถานะ" — ไม่ใช่ status จริง, หน้าเว็บกันไม่ให้เลือกตัวนี้ใน dropdown
-const noneIcon = "⬜"
-
 // domain ที่จับจากชื่อโฟลเดอร์ (เทียบแบบไม่สนตัวพิมพ์ — เช่นโฟลเดอร์จริงชื่อ sarabun) · Welfare แยกเช็คก่อน, ที่เหลือ = Other
 var reportDomains = []string{"Finance", "Account", "HRM", "Supply", "Member", "Event", "Meeting", "Notification", "Sarabun", "Investment"}
 
@@ -75,9 +72,6 @@ func domainOf(rel string) string {
 	for _, p := range parts {
 		if strings.EqualFold(p, "Welfare") {
 			return "Welfare"
-		}
-		if strings.EqualFold(p, "api-queue") { // ทุกเส้นใต้ api-queue = Queue (sub-folder ไม่ตรง domain ไหน)
-			return "Queue"
 		}
 	}
 	for i := len(parts) - 1; i >= 0; i-- { // domain ที่ใกล้ไฟล์สุด
@@ -175,7 +169,6 @@ func scanReport() []reportGroup {
 	for i, ic := range reportIcons {
 		groups[i] = reportGroup{Icon: ic.Icon, Label: ic.Label, Items: []reportItem{}}
 	}
-	none := reportGroup{Icon: noneIcon, Label: "ยังไม่จัดสถานะ (ติด icon ได้จากหน้านี้)", Items: []reportItem{}}
 	rootDir := specRoot()
 	filepath.Walk(rootDir, func(p string, info os.FileInfo, err error) error {
 		if err != nil || info.IsDir() || !strings.HasSuffix(p, ".bru") {
@@ -202,21 +195,15 @@ func scanReport() []reportGroup {
 		}
 		rel, _ := filepath.Rel(rootDir, p)
 		item := reportItem{Method: method, Path: path, Name: name, Base: stripIcons(name), File: filepath.ToSlash(rel), Dir: dirOf(rel), Domain: domainOf(rel)}
-		matched := false
 		for i, ic := range reportIcons {
 			if hasIcon(name, ic.Icon) {
 				groups[i].Items = append(groups[i].Items, item)
 				groups[i].Count++
-				matched = true
 			}
-		}
-		if !matched { // ชื่อไม่มี status icon เลย → ยังไม่จัดสถานะ
-			none.Items = append(none.Items, item)
-			none.Count++
 		}
 		return nil
 	})
-	return append(groups, none)
+	return groups
 }
 
 func reportData(w http.ResponseWriter, _ *http.Request) {
