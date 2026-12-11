@@ -69,7 +69,8 @@
 <div id="list"><p class="empty">กำลังโหลด…</p></div>
 </main>
 <script>
-const DOMS = ["Finance","Account","HRM","Welfare","Supply","Member","Event","Meeting","Notification","Sarabun","Investment","Other"];
+const DOMS = ["Finance","Account","HRM","Welfare","Supply","Member","Event","Meeting","Notification","Sarabun","Investment","Queue","Other"];
+const NONE = "⬜"; // sentinel กลุ่ม "ยังไม่จัดสถานะ" (ตรงกับ noneIcon ใน report.go)
 let data = [], dom = "", q = "";
 
 function esc(s){ return (s||"").replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
@@ -80,7 +81,7 @@ console.assert(apiPath("{{URL}}/api/{{version}}/x?a=1") === "api/{{version}}/x?a
 
 // dropdown icon: ตัวเลือกมาจากกลุ่มที่ server ส่งมา (ลำดับ + ความหมายเดียวกับหัวการ์ด)
 function pick(cur, it){
-  const opts = data.map(g => `<option value="${g.icon}"${g.icon===cur?" selected":""}>${g.icon} ${esc(g.label)}</option>`).join("")
+  const opts = data.filter(g => g.icon !== NONE).map(g => `<option value="${g.icon}"${g.icon===cur?" selected":""}>${g.icon} ${esc(g.label)}</option>`).join("")
     + `<option value="">— เอา icon ออก</option>`;
   return `<label class="pick">${cur}<select data-f="${esc(it.file)}" data-cur="${cur}" aria-label="เปลี่ยน icon ของ ${esc(it.base)}" title="เปลี่ยน icon">${opts}</select></label>`;
 }
@@ -105,7 +106,7 @@ function render(){
       + [...Map.groupBy(items, it => it.dir)].map(([, its]) => `<tbody>`
           + its.map(it => `<tr><td><span class="m ${esc(it.method)}">${esc(it.method)}</span></td>`
               + `<td class="path" title="${esc(it.path)}">${esc(it.path)}<button type="button" class="cp" data-p="${esc(apiPath(it.path))}" aria-label="copy ${esc(apiPath(it.path))}">copy</button></td>`
-              + `<td class="dir">${esc(it.dir)}</td><td>${pick(g.icon, it)}${esc(it.base)}</td></tr>`).join("")
+              + `<td class="dir">${esc(it.dir)}</td><td>${pick(g.icon === NONE ? "" : g.icon, it)}${esc(it.base)}</td></tr>`).join("")
           + `</tbody>`).join("")
       + `</table>`;
     list.appendChild(d);
@@ -133,7 +134,7 @@ async function load(){
     const r = await fetch("/api/report");
     if (!r.ok) throw new Error(await r.text());
     data = (await r.json()).groups || [];
-    const total = data.reduce((s,g) => s + g.count, 0);
+    const total = data.filter(g => g.icon !== NONE).reduce((s,g) => s + g.count, 0); // ยอด "N เส้น" = เฉพาะที่ติดสถานะ (ตรงกับ api-update-report.txt)
     render();
     setStatus(`โหลดสำเร็จ · ${total} เส้น · ${new Date().toLocaleTimeString("th-TH")}`, "ok");
   } catch (e) {
