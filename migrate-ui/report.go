@@ -1,19 +1,61 @@
-// report.go: แท็บ Report — อ่านชื่อ .bru ใน mcop-api-spec/bruno/API Spec แล้วจัดกลุ่มตาม status icon
+// report.go: แท็บ Report — อ่านชื่อ .bru ใน bruno/API Spec ของ branch หลักบน GitHub (mcop-api-spec) แล้วจัดกลุ่มตาม status icon
 // นับเฉพาะ icon ในชื่อ request (เหมือน generate_api_update_report.sh) ยอดจึงตรงกับ api-update-report.txt
-// เปลี่ยน icon จากหน้าเว็บ = แก้ name: + rename ไฟล์ใน working tree (ไม่ commit ให้)
-// ponytail: สแกนไฟล์ใหม่ทุกครั้งที่โหลด (ไม่มี cache) — เพิ่ม cache เมื่อช้าเกินรับได้
+// เปลี่ยน icon จากหน้าเว็บ = แก้ name: + rename ไฟล์ใน working tree ของ ../mcop-api-spec (ไม่ commit ให้ · report เห็นหลัง push เข้า main)
+// ponytail: fetch + archive ใหม่ทุกครั้งที่โหลด (ไม่มี cache ผลสแกน) — เพิ่ม cache เมื่อช้าเกินรับได้
 package main
 
 import (
+	"archive/tar"
+	"bytes"
+	"context"
 	_ "embed"
 	"encoding/json"
+	"fmt"
+	"io"
 	"net/http"
 	"os"
+	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
+	"time"
 )
+
+const specDir = "bruno/API Spec"
+
+var (
+	specURL = "https://github.com/gritconsultant/mcop-api-spec.git"
+	specGit = func() string { d, _ := os.UserCacheDir(); return filepath.Join(d, "mcop-tools", "mcop-api-spec.git") }() // bare repo เก็บแค่ที่ fetch มา
+	specMu  sync.Mutex // กัน 2 request fetch ซ้อนกันใน repo เดียว (git lock)
+)
+
+// specTar: fetch branch หลัก (HEAD ของ GitHub) แบบ depth 1 แล้วคืนโฟลเดอร์ API Spec เป็น tar · auth ใช้ credential ของ git ในเครื่อง
+func specTar() ([]byte, error) {
+	specMu.Lock()
+	defer specMu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	git := func(args ...string) ([]byte, error) {
+		out, err := exec.CommandContext(ctx, "git", append([]string{"-C", specGit}, args...)...).Output()
+		if ee, ok := err.(*exec.ExitError); ok {
+			err = fmt.Errorf("git %s: %s", args[0], bytes.TrimSpace(ee.Stderr))
+		}
+		return out, err
+	}
+	if err := os.MkdirAll(specGit, 0o755); err != nil {
+		return nil, err
+	}
+	if _, err := git("init", "-q", "--bare"); err != nil { // ซ้ำได้ ไม่ทับของเดิม
+		return nil, err
+	}
+	if _, err := git("fetch", "-q", "--depth=1", specURL, "HEAD"); err != nil {
+		return nil, err
+	}
+	return git("archive", "FETCH_HEAD", specDir)
+}
 
 //go:embed report.html
 var reportPage []byte
@@ -46,13 +88,13 @@ type reportItem struct {
 	Domain string `json:"domain"` // ใช้กับปุ่มกรอง
 }
 
-// dirOf: โฟลเดอร์ที่ไฟล์อยู่ คั่นด้วย " > " (ตัดชื่อไฟล์ออก)
+// dirOf: โฟลเดอร์ที่ไฟล์อยู่ (rel คั่น /) คั่นด้วย " > " (ตัดชื่อไฟล์ออก)
 func dirOf(rel string) string {
-	d := filepath.Dir(rel)
+	d := path.Dir(rel)
 	if d == "." {
 		return ""
 	}
-	return strings.ReplaceAll(d, string(os.PathSeparator), " > ")
+	return strings.ReplaceAll(d, "/", " > ")
 }
 
 type reportGroup struct {
@@ -62,13 +104,13 @@ type reportGroup struct {
 	Items []reportItem `json:"items"`
 }
 
-// specRoot: โฟลเดอร์ "API Spec" ใน mcop-api-spec (นับจาก -root เดียวกับ service repos)
+// specRoot: โฟลเดอร์ "API Spec" ใน clone local ของ mcop-api-spec (นับจาก -root เดียวกับ service repos) · ใช้แค่ตอนเปลี่ยน icon
 func specRoot() string {
-	return filepath.Join(*root, "mcop-api-spec", "bruno", "API Spec")
+	return filepath.Join(*root, "mcop-api-spec", filepath.FromSlash(specDir))
 }
 
 func domainOf(rel string) string {
-	parts := strings.Split(filepath.Dir(rel), string(os.PathSeparator))
+	parts := strings.Split(path.Dir(rel), "/")
 	for _, p := range parts {
 		if strings.EqualFold(p, "Welfare") {
 			return "Welfare"
@@ -131,7 +173,7 @@ func setReportIcon(w http.ResponseWriter, r *http.Request) {
 	defer dir.Close()
 	b, err := dir.ReadFile(rel)
 	if err != nil {
-		http.Error(w, "ไม่พบไฟล์ (รีเฟรชก่อน)", http.StatusNotFound)
+		http.Error(w, "ไม่พบไฟล์ใน ../mcop-api-spec (อยู่ branch อื่น หรือยังไม่ pull?)", http.StatusNotFound)
 		return
 	}
 	text := string(b)
@@ -164,49 +206,62 @@ func setReportIcon(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]string{"file": filepath.ToSlash(newRel), "name": name})
 }
 
-func scanReport() []reportGroup {
+// scanReport: อ่าน tar จาก specTar (ชื่อไฟล์ขึ้นต้นด้วย specDir/)
+func scanReport(r io.Reader) ([]reportGroup, error) {
 	groups := make([]reportGroup, len(reportIcons))
 	for i, ic := range reportIcons {
 		groups[i] = reportGroup{Icon: ic.Icon, Label: ic.Label, Items: []reportItem{}}
 	}
-	rootDir := specRoot()
-	filepath.Walk(rootDir, func(p string, info os.FileInfo, err error) error {
-		if err != nil || info.IsDir() || !strings.HasSuffix(p, ".bru") {
-			return nil
+	tr := tar.NewReader(r)
+	for {
+		h, err := tr.Next()
+		if err == io.EOF {
+			return groups, nil
 		}
-		base := filepath.Base(p)
-		if base == "folder.bru" || base == "🟡 ❌ 🚑 🔷 ♻️ 💣.bru" { // ข้าม folder + request placeholder
-			return nil
-		}
-		b, err := os.ReadFile(p)
 		if err != nil {
-			return nil
+			return nil, err
+		}
+		rel, ok := strings.CutPrefix(h.Name, specDir+"/")
+		base := path.Base(rel)
+		if !ok || h.Typeflag != tar.TypeReg || path.Ext(rel) != ".bru" ||
+			base == "folder.bru" || base == "🟡 ❌ 🚑 🔷 ♻️ 💣.bru" { // ข้าม folder + request placeholder
+			continue
+		}
+		b, err := io.ReadAll(tr)
+		if err != nil {
+			return nil, err
 		}
 		text := string(b)
 		m := bruName.FindStringSubmatch(text)
 		if m == nil {
-			return nil
+			continue
 		}
 		name := strings.TrimSpace(m[1])
-		method, path := "", ""
+		method, url := "", ""
 		if mm := bruMethod.FindStringSubmatch(text); mm != nil {
 			method = strings.ToUpper(mm[1])
-			path = strings.TrimSpace(mm[2])
+			url = strings.TrimSpace(mm[2])
 		}
-		rel, _ := filepath.Rel(rootDir, p)
-		item := reportItem{Method: method, Path: path, Name: name, Base: stripIcons(name), File: filepath.ToSlash(rel), Dir: dirOf(rel), Domain: domainOf(rel)}
+		item := reportItem{Method: method, Path: url, Name: name, Base: stripIcons(name), File: rel, Dir: dirOf(rel), Domain: domainOf(rel)}
 		for i, ic := range reportIcons {
 			if hasIcon(name, ic.Icon) {
 				groups[i].Items = append(groups[i].Items, item)
 				groups[i].Count++
 			}
 		}
-		return nil
-	})
-	return groups
+	}
 }
 
 func reportData(w http.ResponseWriter, _ *http.Request) {
+	b, err := specTar()
+	var groups []reportGroup
+	if err == nil {
+		groups, err = scanReport(bytes.NewReader(b))
+	}
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	json.NewEncoder(w).Encode(map[string]any{"groups": scanReport()})
+	json.NewEncoder(w).Encode(map[string]any{"groups": groups})
 }

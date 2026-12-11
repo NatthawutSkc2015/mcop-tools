@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -106,6 +108,37 @@ func TestReportIcon(t *testing.T) {
 		if c := post(body); c != 400 {
 			t.Errorf("%s = %d, want 400", body, c)
 		}
+	}
+}
+
+// TestReportFromGit: report อ่านจาก branch หลักของ remote (ไม่ใช่ working tree) · จัดกลุ่ม icon + domain + dir
+func TestReportFromGit(t *testing.T) {
+	src := t.TempDir()
+	dir := filepath.Join(src, "bruno", "API Spec", "api-auth", "sarabun")
+	os.MkdirAll(dir, 0o755)
+	os.WriteFile(filepath.Join(dir, "🟡 list.bru"), []byte("meta {\n  name: 🟡 list\n}\nget {\n  url: {{URL}}/api/v1/x\n}\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "folder.bru"), []byte("meta {\n  name: 🟡 folder\n}\n"), 0o644)
+	for _, args := range [][]string{{"init", "-q"}, {"add", "."}, {"-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"}} {
+		if out, err := exec.Command("git", append([]string{"-C", src}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %s", args, out)
+		}
+	}
+	os.WriteFile(filepath.Join(dir, "♻️ uncommitted.bru"), []byte("meta {\n  name: ♻️ uncommitted\n}\n"), 0o644)
+	specURL, specGit = src, filepath.Join(t.TempDir(), "cache.git")
+	b, err := specTar()
+	if err != nil {
+		t.Fatal(err)
+	}
+	groups, err := scanReport(bytes.NewReader(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	it := groups[0].Items
+	if groups[0].Icon != "🟡" || len(it) != 1 || it[0] != (reportItem{"GET", "{{URL}}/api/v1/x", "🟡 list", "list", "api-auth/sarabun/🟡 list.bru", "api-auth > sarabun", "Sarabun"}) {
+		t.Fatalf("🟡 = %+v", groups[0])
+	}
+	if groups[3].Count != 0 {
+		t.Fatalf("uncommitted file counted: %+v", groups[3])
 	}
 }
 

@@ -164,12 +164,14 @@ document.getElementById("list").onchange = async e => {
       body: JSON.stringify({ file: s.dataset.f, icon: s.value }) });
     if (!r.ok) throw new Error(await r.text());
     const res = await r.json();
-    await load(); // แถวย้ายไปกลุ่มใหม่ตาม icon
-    setStatus(`เปลี่ยนแล้ว: ${res.name} (ยังไม่ commit ใน mcop-api-spec)`, "ok");
+    // report อ่านจาก GitHub — ไม่ reload เพราะยังไม่เปลี่ยนจนกว่าจะ push · อัปเดตแถวนี้แทน
+    s.dataset.f = res.file; s.dataset.cur = s.value; s.parentNode.firstChild.nodeValue = s.value || "–";
+    setStatus(`เปลี่ยนใน ../mcop-api-spec แล้ว: ${res.name} (ยังไม่ commit · report จะเปลี่ยนหลัง push เข้า main)`, "ok");
   } catch (err) {
-    s.value = s.dataset.cur; s.disabled = false;
+    s.value = s.dataset.cur;
     setStatus(`เปลี่ยนไม่ได้: ${String(err.message || err).trim()}`, "err");
   }
+  s.disabled = false;
 };
 
 sync.onclick = load;
