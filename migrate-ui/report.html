@@ -79,7 +79,7 @@
 <div class="tabs" id="doms"></div>
 <div id="list"><p class="empty">กำลังโหลด…</p></div>
 </main>
-<!-- Task: Claude สรุปเสร็จแล้ว copy ให้ทันที · แก้ข้อความแล้ว copy ซ้ำได้ -->
+<!-- Task: Claude สรุปแล้วแสดงในช่อง · แก้ข้อความได้ แล้วกด copy เอง -->
 <dialog id="taskDlg" aria-labelledby="taskTtl" closedby="any">
   <form method="dialog">
     <h2 id="taskTtl">สร้าง Task</h2>
@@ -201,7 +201,6 @@ document.getElementById("list").onclick = async e => {
   taskMsg.textContent = err && `สรุปไม่ได้: ${err}`; taskMsg.className = "status err";
   taskTxt.value = task(it, changes);
   taskTxt.disabled = taskCp.disabled = false;
-  copy(taskCp, taskTxt.value);
 };
 
 document.getElementById("list").onchange = async e => {
