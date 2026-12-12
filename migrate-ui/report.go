@@ -32,29 +32,136 @@ var (
 	specMu  sync.Mutex // กัน 2 request fetch ซ้อนกันใน repo เดียว (git lock)
 )
 
-// specTar: fetch branch หลัก (HEAD ของ GitHub) แบบ depth 1 แล้วคืนโฟลเดอร์ API Spec เป็น tar · auth ใช้ credential ของ git ในเครื่อง
+// specRun: git ใน bare repo cache (เรียกตอนถือ specMu)
+func specRun(ctx context.Context, args ...string) ([]byte, error) {
+	out, err := exec.CommandContext(ctx, "git", append([]string{"-C", specGit}, args...)...).Output()
+	if ee, ok := err.(*exec.ExitError); ok {
+		err = fmt.Errorf("git %s: %s", args[0], bytes.TrimSpace(ee.Stderr))
+	}
+	return out, err
+}
+
+// specTar: fetch branch หลัก (HEAD ของ GitHub) พร้อม history (reportTask ใช้หา spec เวอร์ชันก่อน) แล้วคืนโฟลเดอร์ API Spec เป็น tar · auth ใช้ credential ของ git ในเครื่อง
 func specTar() ([]byte, error) {
 	specMu.Lock()
 	defer specMu.Unlock()
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	git := func(args ...string) ([]byte, error) {
-		out, err := exec.CommandContext(ctx, "git", append([]string{"-C", specGit}, args...)...).Output()
-		if ee, ok := err.(*exec.ExitError); ok {
-			err = fmt.Errorf("git %s: %s", args[0], bytes.TrimSpace(ee.Stderr))
-		}
-		return out, err
-	}
 	if err := os.MkdirAll(specGit, 0o755); err != nil {
 		return nil, err
 	}
-	if _, err := git("init", "-q", "--bare"); err != nil { // ซ้ำได้ ไม่ทับของเดิม
+	if _, err := specRun(ctx, "init", "-q", "--bare"); err != nil { // ซ้ำได้ ไม่ทับของเดิม
 		return nil, err
 	}
-	if _, err := git("fetch", "-q", "--depth=1", specURL, "HEAD"); err != nil {
+	fetch := []string{"fetch", "-q", specURL, "HEAD"}
+	if _, err := os.Stat(filepath.Join(specGit, "shallow")); err == nil {
+		fetch = append(fetch, "--unshallow") // cache เดิมที่ fetch แบบ depth 1
+	}
+	if _, err := specRun(ctx, fetch...); err != nil {
 		return nil, err
 	}
-	return git("archive", "FETCH_HEAD", specDir)
+	return specRun(ctx, "archive", "FETCH_HEAD", specDir)
+}
+
+// reportTask: GET ?file= · ให้ Claude สรุปเป็นภาษาไทยว่า spec เปลี่ยนอะไร → ข้อ checklist ของ task
+func reportTask(w http.ResponseWriter, r *http.Request) {
+	rel := r.URL.Query().Get("file")
+	if !filepath.IsLocal(rel) || path.Ext(rel) != ".bru" {
+		http.Error(w, "file ไม่ถูกต้อง", http.StatusBadRequest)
+		return
+	}
+	input, err := specDiff(r.Context(), specDir+"/"+rel)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	changes := []string{"ไม่พบการเปลี่ยน spec"}
+	if input != "" {
+		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Minute)
+		defer cancel()
+		if changes, err = summarize(ctx, input); err != nil {
+			http.Error(w, "Claude สรุปไม่ได้: "+err.Error(), http.StatusBadGateway)
+			return
+		}
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	json.NewEncoder(w).Encode(map[string]any{"changes": changes})
+}
+
+// specDiff: diff ของ spec ปัจจุบัน (FETCH_HEAD ของการโหลด report ล่าสุด) กับเวอร์ชันที่ BE ทำเสร็จล่าสุด เป็นข้อความส่งให้ Claude · "" = ไม่มีอะไรเปลี่ยน
+// baseline = commit เก่าสุดของช่วง ♻️ / ✍️ ล่าสุด (ตอน BE flip เสร็จ) ไม่ใช่ "ก่อนมี 🚑" เพราะ SA มักแก้ spec ก่อนแล้วค่อยเปลี่ยน icon
+// ดู icon จาก name: ใน meta (เหมือน report) — หลายไฟล์ไม่ได้ rename ตาม · ไม่เคยมี ♻️ / ✍️ = ส่ง spec ทั้งไฟล์ (ทั้งเส้นเป็นงานใหม่)
+func specDiff(ctx context.Context, file string) (string, error) {
+	specMu.Lock()
+	defer specMu.Unlock()
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	// -z --name-only: "hash\0\npath\0" ต่อ commit (ใหม่→เก่า, path ตาม rename ณ commit นั้น)
+	hist, err := specRun(ctx, "log", "FETCH_HEAD", "--follow", "--no-merges", "--format=%H", "--name-only", "-z", "--", file)
+	if err != nil {
+		return "", err
+	}
+	base, f := "", strings.Split(string(hist), "\x00")
+	for i := 0; i+1 < len(f); i += 2 {
+		rev := strings.TrimSpace(f[i]) + ":" + strings.TrimSpace(f[i+1])
+		b, err := specRun(ctx, "show", rev)
+		if err != nil {
+			return "", err
+		}
+		m := bruName.FindSubmatch(b)
+		done := m != nil && bytes.ContainsAny(m[1], "♻✍") // ไม่สน variation selector
+		if !done && base != "" {
+			break
+		}
+		if done {
+			base = rev
+		}
+	}
+	if base == "" {
+		cur, err := specRun(ctx, "show", "FETCH_HEAD:"+file)
+		return "เส้นนี้ยังไม่เคยมีเวอร์ชันที่ BE ทำเสร็จ (♻️ / ✍️) — สรุปงานทั้งเส้นจาก spec ปัจจุบัน:\n\n" + string(cur), err
+	}
+	d, err := specRun(ctx, "diff", "--no-color", base, "FETCH_HEAD:"+file)
+	if err != nil || len(d) == 0 {
+		return "", err
+	}
+	return "spec ที่เปลี่ยนจากเวอร์ชันที่ BE ทำเสร็จล่าสุด (unified diff):\n\n" + string(d), nil
+}
+
+const taskPrompt = `คุณช่วยทีม Backend เขียน checklist ของ task จากการเปลี่ยนแปลง API spec (ไฟล์ Bruno .bru: method + url, params, body, docs, example)
+
+- ตอบเป็นข้อ ๆ บรรทัดละ 1 ข้อ ภาษาไทยสั้น ๆ แบบรายการงาน ไม่มี bullet เลขข้อ คำนำ หรือสรุปท้าย
+- บอกสิ่งที่ BE ต้องทำ: field ที่เพิ่ม/ลบ/เปลี่ยน, validation, เงื่อนไขธุรกิจ, error case ใหม่ — รวมเรื่องที่เกี่ยวกันเป็นข้อเดียว
+- ชื่อ field / endpoint / ค่า คงเป็นภาษาอังกฤษใน backtick
+- ไม่นับการเปลี่ยนชื่อ / icon / seq ใน meta และไม่ต้องใส่ "เช็ค flow ใน Bruno", "ปรับ smock test", "เปลี่ยน icon" (ระบบเติมให้)
+- ถ้าไม่มีอะไรเปลี่ยนนอกจาก icon ให้ตอบบรรทัดเดียว: ไม่พบการเปลี่ยน spec
+
+ตัวอย่างข้อที่ดี:
+รองรับเกลี่ยหนี้อัตโนมัติ / แบ่งยอดเอง
+เพิ่มและ validate ฟิลด์เงินต้น-ดอกเบี้ย
+ตรวจสอบ contract และยอด Lending
+ไม่ commit เมื่อ Lending ไม่สำเร็จ`
+
+// summarize: ให้ Claude สรุป input เป็นข้อ checklist ภาษาไทย ผ่าน claude CLI (ใช้ login ของ Claude Code ในเครื่อง ไม่ต้องมี API key) · เทสต์สลับเป็นตัวปลอม
+var summarize = func(ctx context.Context, input string) ([]string, error) {
+	cmd := exec.CommandContext(ctx, "claude", "-p", "--model", "opus", "--effort", "low", "--tools", "", "--system-prompt", taskPrompt,
+		"--strict-mcp-config", "--no-session-persistence", "--disable-slash-commands")
+	cmd.Dir = os.TempDir() // ไม่โหลด CLAUDE.md ของ repo ไหน
+	cmd.Stdin = strings.NewReader(input)
+	text, err := cmd.Output()
+	if ee, ok := err.(*exec.ExitError); ok { // claude -p บอก error (เช่นยังไม่ login) ทาง stdout ด้วย
+		err = fmt.Errorf("claude: %s", bytes.TrimSpace(append(text, ee.Stderr...)))
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for ln := range strings.SplitSeq(string(text), "\n") {
+		if ln = strings.TrimSpace(strings.TrimLeft(ln, "-*•[] \t")); ln != "" {
+			out = append(out, ln)
+		}
+	}
+	return out, nil
 }
 
 //go:embed report.html

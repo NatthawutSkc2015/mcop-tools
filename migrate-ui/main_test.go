@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -139,6 +141,54 @@ func TestReportFromGit(t *testing.T) {
 	}
 	if groups[3].Count != 0 {
 		t.Fatalf("uncommitted file counted: %+v", groups[3])
+	}
+}
+
+// TestReportTask: SA แก้ spec ก่อน แล้วค่อยเปลี่ยน icon เป็น 🚑 → ต้องเทียบกับเวอร์ชัน ♻️ (ตาม rename) · cache เดิมที่ shallow ต้อง unshallow ได้
+func TestReportTask(t *testing.T) {
+	src := t.TempDir()
+	dir := filepath.Join(src, "bruno", "API Spec", "api-auth", "Finance")
+	os.MkdirAll(dir, 0o755)
+	git := func(args ...string) {
+		if out, err := exec.Command("git", append([]string{"-C", src, "-c", "user.name=t", "-c", "user.email=t@t"}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %s", args, out)
+		}
+	}
+	write := func(name, body string) { os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644) }
+	spec := func(icon, field string) string {
+		return "meta {\n  name: " + icon + "pay\n}\n\npost {\n  url: {{URL}}/api/v1/pay\n}\n\nbody:json {\n  {\n    \"" + field + "\": 1,\n    \"remark\": \"\",\n    \"note\": \"\"\n  }\n}\n"
+	}
+	write("♻️ pay.bru", spec("♻️ ", "amount"))
+	write("new.bru", "meta {\n  name: 🚑 new\n}\n")
+	git("init", "-q")
+	git("add", ".")
+	git("commit", "-qm", "BE done")
+	write("♻️ pay.bru", spec("♻️ ", "loan_amount"))
+	git("commit", "-qam", "SA edit")
+	git("mv", filepath.Join(dir, "♻️ pay.bru"), filepath.Join(dir, "🚑 pay.bru"))
+	write("🚑 pay.bru", spec("🚑 ", "loan_amount"))
+	git("commit", "-qam", "icon 🚑")
+
+	specURL, specGit = src, filepath.Join(t.TempDir(), "cache.git")
+	os.MkdirAll(specGit, 0o755)
+	exec.Command("git", "-C", specGit, "init", "-q", "--bare").Run()
+	exec.Command("git", "-C", specGit, "fetch", "-q", "--depth=1", "file://"+src, "HEAD").Run() // cache แบบเดิม
+	if _, err := specTar(); err != nil {
+		t.Fatal(err)
+	}
+	var sent string
+	summarize = func(_ context.Context, input string) ([]string, error) { sent = input; return []string{"ข้อ 1"}, nil }
+	get := func(file string) string {
+		rec := httptest.NewRecorder()
+		reportTask(rec, httptest.NewRequest("GET", "/api/report/task?file="+url.QueryEscape(file), nil))
+		return strings.TrimSpace(rec.Body.String())
+	}
+	if got := get("api-auth/Finance/🚑 pay.bru"); got != `{"changes":["ข้อ 1"]}` ||
+		!strings.Contains(sent, `-    "amount": 1,`) || !strings.Contains(sent, `+    "loan_amount": 1,`) {
+		t.Fatalf("got %s · sent %s", got, sent)
+	}
+	if get("api-auth/Finance/new.bru"); !strings.Contains(sent, "ยังไม่เคย") || !strings.Contains(sent, "name: 🚑 new") {
+		t.Fatalf("new file sent %s", sent)
 	}
 }
 

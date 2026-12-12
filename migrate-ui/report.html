@@ -51,9 +51,19 @@
   .pick:has(:disabled) { opacity:.5; }
   .pick select { position:absolute; inset:0; width:100%; opacity:0; cursor:pointer; }
   .path { position:relative; padding-right:84px; }
-  .cp { position:absolute; top:6px; right:16px; padding:2px 8px; font-size:12px; color:var(--muted); background:var(--chip); border:1px solid var(--line); border-radius:6px; cursor:pointer; }
-  .cp:hover { color:var(--accent); border-color:var(--accent); }
+  .cp { position:absolute; top:6px; right:16px; }
+  .task { margin-left:8px; }
+  .cp, .task { padding:2px 8px; font-size:12px; color:var(--muted); background:var(--chip); border:1px solid var(--line); border-radius:6px; cursor:pointer; }
+  .cp:hover, .task:hover { color:var(--accent); border-color:var(--accent); }
   .empty { padding:14px; color:var(--muted); }
+  dialog { width:min(720px, calc(100vw - 32px)); padding:16px; border:1px solid var(--line-strong); border-radius:12px; background:var(--card); color:var(--fg); box-shadow:var(--shadow); }
+  dialog::backdrop { background:rgb(0 0 0 / .6); }
+  dialog h2 { margin:0 0 10px; font-size:1.1rem; }
+  dialog textarea { width:100%; min-height:200px; padding:10px; font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace; background:var(--bg); color:var(--fg); border:1px solid var(--line-strong); border-radius:8px; resize:vertical; }
+  .acts { display:flex; justify-content:flex-end; gap:8px; margin-top:10px; }
+  #taskMsg { margin-right:auto; align-self:center; }
+  .acts button { height:36px; padding:0 14px; border:1px solid var(--line-strong); border-radius:8px; background:var(--chip); color:var(--fg); cursor:pointer; }
+  .acts button:hover { border-color:var(--accent); color:var(--accent); }
   [hidden] { display:none !important; }
 </style>
 </head>
@@ -68,6 +78,14 @@
 <div class="tabs" id="doms"></div>
 <div id="list"><p class="empty">กำลังโหลด…</p></div>
 </main>
+<!-- Task: Claude สรุปเสร็จแล้ว copy ให้ทันที · แก้ข้อความแล้ว copy ซ้ำได้ -->
+<dialog id="taskDlg" aria-labelledby="taskTtl" closedby="any">
+  <form method="dialog">
+    <h2 id="taskTtl">สร้าง Task</h2>
+    <textarea id="taskTxt" spellcheck="false" aria-label="ข้อความ task"></textarea>
+    <div class="acts"><span id="taskMsg" class="status" aria-live="polite"></span><button type="button" id="taskCp">copy</button><button>ปิด</button></div>
+  </form>
+</dialog>
 <script>
 const DOMS = ["Finance","Account","HRM","Welfare","Supply","Member","Event","Meeting","Notification","Sarabun","Investment","Other"];
 let data = [], dom = "", q = "";
@@ -87,6 +105,11 @@ function pick(cur, it){
 
 const hit = (it, ql) => !ql || (it.path+" "+it.name+" "+it.dir+" "+it.method).toLowerCase().includes(ql);
 
+// Task ตาม pattern ทีม: หัว 🔷[API] directory > ชื่อ (ตัด api-auth / Latest) + สิ่งที่ spec เปลี่ยน (จาก server) + checklist มาตรฐาน
+const task = (it, changes = []) => `🔷[API] ${[...it.dir.split(" > ").filter(s => s && s !== "api-auth" && s !== "Latest"), it.base].join(" > ")}\n`
+  + [...changes, "เช็ค flow ใน Bruno", "ปรับ smock test", "เปลี่ยน icon ♻️"].map(s => " - [ ] " + s).join("\n");
+console.assert(task({ dir: "api-auth > Finance > Latest > POS", base: "ชำระพิเศษ" }, ["เพิ่ม body:json `x`"]).startsWith("🔷[API] Finance > POS > ชำระพิเศษ\n - [ ] เพิ่ม body:json `x`\n - [ ] เช็ค flow ใน Bruno"), "task");
+
 function render(){
   tabs(); // จำนวนบนปุ่มตามคำค้นปัจจุบัน
   const ql = q.trim().toLowerCase();
@@ -105,7 +128,9 @@ function render(){
       + [...Map.groupBy(items, it => it.dir)].map(([, its]) => `<tbody>`
           + its.map(it => `<tr><td><span class="m ${esc(it.method)}">${esc(it.method)}</span></td>`
               + `<td class="path" title="${esc(it.path)}">${esc(it.path)}<button type="button" class="cp" data-p="${esc(apiPath(it.path))}" aria-label="copy ${esc(apiPath(it.path))}">copy</button></td>`
-              + `<td class="dir">${esc(it.dir)}</td><td>${pick(g.icon, it)}${esc(it.base)}</td></tr>`).join("")
+              + `<td class="dir">${esc(it.dir)}</td><td>${pick(g.icon, it)}${esc(it.base)}`
+              + (g.icon === "🚑" ? `<button type="button" class="task" data-f="${esc(it.file)}" title="สร้าง task ของเส้นนี้">สร้าง Task</button>` : "")
+              + `</td></tr>`).join("")
           + `</tbody>`).join("")
       + `</table>`;
     list.appendChild(d);
@@ -144,14 +169,38 @@ async function load(){
   }
 }
 
-document.getElementById("list").onclick = async e => {
-  const b = e.target.closest(".cp");
-  if (!b) return;
+async function copy(b, text){
   try {
-    await navigator.clipboard.writeText(b.dataset.p);
+    await navigator.clipboard.writeText(text);
     b.textContent = "copied ✓";
   } catch { b.textContent = "copy ไม่ได้"; }
   setTimeout(() => b.textContent = "copy", 1200);
+}
+
+const taskTxt = document.getElementById("taskTxt"), taskCp = document.getElementById("taskCp"), taskMsg = document.getElementById("taskMsg");
+taskCp.onclick = () => copy(taskCp, taskTxt.value);
+let taskSeq = 0; // กดเส้นอื่นระหว่างรอ → ผลของเส้นเก่าไม่ทับ
+
+document.getElementById("list").onclick = async e => {
+  const b = e.target.closest(".cp, .task");
+  if (!b) return;
+  if (b.matches(".cp")) return copy(b, b.dataset.p);
+  const it = data.flatMap(g => g.items).find(x => x.file === b.dataset.f), seq = ++taskSeq;
+  taskTxt.value = task(it); // หัว + ข้อมาตรฐานก่อน ระหว่างรอ Claude
+  taskTxt.disabled = taskCp.disabled = true;
+  taskMsg.textContent = "กำลังให้ Claude สรุปว่า spec เปลี่ยนอะไร…"; taskMsg.className = "status";
+  document.getElementById("taskDlg").showModal();
+  let changes = [], err = "";
+  try {
+    const r = await fetch("/api/report/task?file=" + encodeURIComponent(it.file));
+    if (!r.ok) throw new Error(await r.text());
+    changes = (await r.json()).changes;
+  } catch (e2) { err = String(e2.message || e2).trim(); }
+  if (seq !== taskSeq) return;
+  taskMsg.textContent = err && `สรุปไม่ได้: ${err}`; taskMsg.className = "status err";
+  taskTxt.value = task(it, changes);
+  taskTxt.disabled = taskCp.disabled = false;
+  copy(taskCp, taskTxt.value);
 };
 
 document.getElementById("list").onchange = async e => {
