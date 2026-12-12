@@ -59,8 +59,8 @@
   dialog { width:min(1000px, calc(100vw - 32px)); padding:16px; border:1px solid var(--line-strong); border-radius:12px; background:var(--card); color:var(--fg); box-shadow:var(--shadow); }
   dialog::backdrop { background:rgb(0 0 0 / .6); }
   dialog h2 { margin:0 0 10px; font-size:1.1rem; }
-  /* สูงตามข้อความ (field-sizing) ไม่เกินจอ · browser ที่ไม่รองรับได้ 50vh */
-  dialog textarea { width:100%; min-height:50vh; max-height:calc(100vh - 160px); field-sizing:content; padding:10px; font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace; background:var(--bg); color:var(--fg); border:1px solid var(--line-strong); border-radius:8px; resize:vertical; }
+  /* เต็มความสูงจอ (เหลือที่ให้หัว + ปุ่ม + ขอบ dialog) */
+  dialog textarea { width:100%; height:calc(100dvh - 180px); padding:10px; font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace; background:var(--bg); color:var(--fg); border:1px solid var(--line-strong); border-radius:8px; resize:vertical; }
   .acts { display:flex; justify-content:flex-end; gap:8px; margin-top:10px; }
   #taskMsg { margin-right:auto; align-self:center; }
   .acts button { height:36px; padding:0 14px; border:1px solid var(--line-strong); border-radius:8px; background:var(--chip); color:var(--fg); cursor:pointer; }
