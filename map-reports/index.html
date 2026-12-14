@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Map Reports UI</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap">
+<style>
+  /* ธีมเดียวกับ report.html */
+  :root { color-scheme: dark; --bg:#111113; --card:#1f1f23; --fg:#f4f4f5; --muted:#a1a1aa; --line:#34343a; --line-strong:#71717a; --chip:#2a2a2e; --accent:#3fd8c4; --grad:linear-gradient(90deg,#00d1a7,#0aa8d8); --on-grad:#09090b; --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 12px rgba(0,0,0,.25); }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 Sarabun,system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { padding:24px 16px 48px; display:grid; gap:16px; }
+  header { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  h1 { font-size:1.5rem; margin:0; }
+  button { font:inherit; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  #sync { height:40px; padding:0 14px; font-weight:600; border:1px solid var(--line-strong); border-radius:10px; background:var(--card); color:var(--fg); cursor:pointer; }
+  #sync:hover { border-color:var(--accent); color:var(--accent); }
+  #sync:disabled { opacity:.6; cursor:default; }
+  .status { font-size:13px; color:var(--muted); }
+  .status.ok { color:#2ee6a6; }
+  .status.err { color:#ff6b81; }
+  #q { flex:1; min-width:180px; height:40px; padding:0 10px; font:inherit; border:1px solid var(--line-strong); border-radius:10px; background:var(--card); color:var(--fg); }
+  .tabs { display:flex; gap:6px; flex-wrap:wrap; }
+  .tabs button { padding:6px 12px; border:1px solid var(--line); border-radius:999px; background:var(--card); color:var(--fg); cursor:pointer; }
+  .tabs button[aria-pressed="true"] { background:var(--grad); border-color:transparent; color:var(--on-grad); font-weight:600; }
+  .tabs button span { margin-left:2px; color:var(--muted); font-weight:400; font-variant-numeric:tabular-nums; }
+  .tabs button[aria-pressed="true"] span { color:inherit; }
+  #list { display:grid; gap:16px; }
+  .group { background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow); overflow:hidden; }
+  .group > summary { list-style:none; cursor:pointer; padding:14px 16px; display:flex; align-items:center; gap:10px; font-weight:600; }
+  .group > summary::-webkit-details-marker { display:none; }
+  .group .n { margin-left:auto; background:var(--chip); border-radius:999px; padding:1px 10px; font-size:13px; color:var(--muted); }
+  .legend { margin:0; padding:0 16px 12px; font-size:12.5px; color:var(--muted); white-space:pre-line; }
+  .wrap { overflow-x:auto; } /* 8 คอลัมน์ จอแคบเลื่อนในการ์ด ไม่ล้นทั้งหน้า */
+  table { width:100%; min-width:1400px; border-collapse:collapse; font-size:13.5px; }
+  th, td { text-align:left; padding:8px 12px; border-top:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; white-space:nowrap; }
+  /* 1 tbody = 1 รายงาน · สลับสีกลุ่มโทนเทา */
+  tbody { border-top:2px solid var(--line-strong); }
+  tbody:nth-of-type(even) td { background:rgb(255 255 255 / .05); }
+  .mono { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px; overflow-wrap:anywhere; }
+  .m { font-weight:700; font-size:11px; padding:2px 6px; border-radius:5px; color:#fff; white-space:nowrap; }
+  .GET{background:#2a78d6} .POST{background:#0ca30c} .PUT{background:#d98a00} .PATCH{background:#8a5300} .DELETE{background:#c62828}
+  .empty { padding:14px; color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Map Reports UI</h1>
+  <button id="sync" type="button" title="clone mcop-web-manage-v2 จาก GitHub แล้วให้ Claude อ่านโค้ดเขียน data.json ใหม่">Sync</button>
+  <span id="status" class="status" aria-live="polite"></span>
+  <input id="q" type="search" placeholder="ค้นหา ชื่อรายงาน / route / endpoint …" aria-label="ค้นหา" autocomplete="off">
+</header>
+<div class="tabs" id="sheets"></div>
+<div id="list"><p class="empty">กำลังโหลด…</p></div>
+</main>
+<script>
+// ข้อมูลจาก data.json (แก้มือแล้วรีเฟรช หรือกด Sync ให้ Claude อ่าน mcop-web-manage-v2 เขียนใหม่ · ดู map.go) · 1 ชีต = 1 การ์ด
+// data.json: [{name, rows}] แถวแรก = หัวตาราง, ช่องที่เคย merge ใน Excel เติมค่าลงทุกแถว
+let data = [], sheet = "", q = "";
+const $ = id => document.getElementById(id);
+const esc = s => (s||"").replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const MONO = /Route|Endpoint|Query/i; // คอลัมน์ path / query
+const SPAN = 3; // ลำดับ / ชื่อรายงาน / Route: ใน Excel merge ไว้ → ค่าซ้ำติดกันรวมเป็นช่องเดียว
+
+// แถวที่ตรงคำค้น แบ่งกลุ่มตามคอลัมน์แรก (ลำดับ) = 1 รายงาน
+const groups = (s, ql) => [...Map.groupBy(s.rows.slice(1).filter(r => !ql || r.join(" ").toLowerCase().includes(ql)), r => r[0]).values()];
+
+// rowspan ของคอลัมน์ c: ค่าเท่าแถวบน = 0 (รวมไปแล้ว) ไม่งั้น = จำนวนแถวติดกันที่ค่าเท่ากัน
+const spans = (rows, c) => rows.map((r, i) => {
+  if (i && r[c] === rows[i-1][c]) return 0;
+  let n = 1; while (i+n < rows.length && rows[i+n][c] === r[c]) n++;
+  return n;
+});
+console.assert(spans([["a"],["a"],["b"],["a"]], 0).join() === "2,0,1,1", "spans");
+
+function render(){
+  const ql = q.trim().toLowerCase(), list = $("list");
+  tabs(ql);
+  list.innerHTML = "";
+  for (const s of data) {
+    const gs = sheet && s.name !== sheet ? [] : groups(s, ql);
+    if (!gs.length) continue;
+    const head = s.rows[0] || [];
+    const label = head.map(h => h.split("\n")[0]); // บรรทัดถัดไปของหัว (คำอธิบาย {today} ฯลฯ) ไปอยู่ใต้ชื่อชีต
+    const legend = head.flatMap(h => h.split("\n").slice(1)).join("\n");
+    const body = rs => {
+      const sp = label.slice(0, SPAN).map((_, c) => spans(rs, c));
+      return rs.map((r, i) => "<tr>" + label.map((h, c) => {
+        const n = c < SPAN ? sp[c][i] : 1, v = r[c] || "";
+        if (!n) return "";
+        return `<td${n > 1 ? ` rowspan="${n}"` : ""}${MONO.test(h) ? ' class="mono"' : ""}>`
+          + (h === "Method" && v ? `<span class="m ${esc(v)}">${esc(v)}</span>` : esc(v)) + `</td>`;
+      }).join("") + "</tr>").join("");
+    };
+    const d = document.createElement("details");
+    d.className = "group"; d.open = true;
+    d.innerHTML = `<summary><span>${esc(s.name)}</span><span class="n">${gs.length} รายงาน</span></summary>`
+      + (legend ? `<p class="legend">${esc(legend)}</p>` : "")
+      + `<div class="wrap"><table><thead><tr>${label.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead>`
+      + gs.map(g => `<tbody>${body(g)}</tbody>`).join("") + `</table></div>`;
+    list.appendChild(d);
+  }
+  if (!list.children.length) list.innerHTML = `<p class="empty">ไม่พบรายการ</p>`;
+}
+
+// ปุ่มชีต: จำนวนรายงานตามคำค้นปัจจุบัน
+function tabs(ql){
+  const n = data.map(s => groups(s, ql).length);
+  const mk = (val, c) => `<button type="button" data-s="${esc(val)}" aria-pressed="${sheet === val}">${esc(val || "ทั้งหมด")} <span>${c}</span></button>`;
+  $("sheets").innerHTML = mk("", n.reduce((a, b) => a + b, 0)) + data.map((s, i) => mk(s.name, n[i])).join("");
+}
+$("sheets").onclick = e => { const b = e.target.closest("button"); if (!b) return; sheet = b.dataset.s; render(); };
+
+function setStatus(msg, cls){ $("status").textContent = msg; $("status").className = "status" + (cls ? " "+cls : ""); }
+
+async function load(){
+  try {
+    const r = await fetch("data.json");
+    if (!r.ok) throw new Error(await r.text());
+    data = await r.json();
+    render();
+    setStatus(`${data.reduce((a, s) => a + groups(s, "").length, 0)} รายงาน`, "ok");
+  } catch (e) {
+    $("list").innerHTML = `<p class="empty">โหลดไม่ได้: ${esc(String(e.message||e))}</p>`;
+    setStatus("โหลดไม่ได้", "err");
+  }
+}
+
+$("sync").onclick = async () => {
+  const b = $("sync");
+  b.disabled = true;
+  setStatus("กำลัง sync จาก mcop-web-manage-v2 — Claude อ่านโค้ดทีละชีต อาจใช้ 5–15 นาที (ปิดแท็บได้ server ทำต่อจนเสร็จ)…");
+  try {
+    const r = await fetch("sync", { method: "POST" });
+    if (!r.ok) throw new Error(await r.text());
+    const { commit } = await r.json();
+    await load();
+    setStatus(`sync แล้ว · ${data.reduce((a, s) => a + groups(s, "").length, 0)} รายงาน · mcop-web-manage-v2@${commit} · ${new Date().toLocaleTimeString("th-TH")}`, "ok");
+  } catch (e) {
+    setStatus(`sync ไม่ได้: ${String(e.message || e).trim()}`, "err");
+  }
+  b.disabled = false;
+};
+
+$("q").oninput = e => { q = e.target.value; render(); };
+load();
+</script>
+</body>
+</html>

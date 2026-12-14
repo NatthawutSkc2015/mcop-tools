@@ -26,6 +26,7 @@ import (
 	"time"
 
 	jobmonitor "job-monitor"
+	mapreports "map-reports"
 )
 
 //go:embed index.html
@@ -199,6 +200,7 @@ func handler() http.Handler {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(reportPage)
 	})
+	mux.Handle("/map/", mapreports.Handler("../map-reports")) // แท็บ Map Reports UI อยู่ใน ../map-reports (Sync สั่ง Claude อ่าน repo FE)
 	mux.HandleFunc("GET /api/report", reportData)
 	mux.HandleFunc("GET /api/report/task", reportTask)
 	mux.HandleFunc("POST /api/report/icon", setReportIcon) // เขียนไฟล์ใน mcop-api-spec · อยู่หลังด่านเฉพาะเครื่องนี้ + CrossOriginProtection

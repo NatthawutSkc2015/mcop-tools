@@ -2,5 +2,6 @@ go 1.25.1
 
 use (
 	./job-monitor
+	./map-reports
 	./migrate-ui
 )
