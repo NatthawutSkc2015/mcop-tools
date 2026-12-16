@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF Preview Demo</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 560px; margin: 40px auto; padding: 0 16px; }
+  input { width: 100%; box-sizing: border-box; padding: 8px; margin: 4px 0 12px; }
+  button { padding: 8px 14px; margin: 0 8px 8px 0; cursor: pointer; }
+  #status { margin-top: 12px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+  <h2>PDF Preview Demo</h2>
+
+  <label for="url">URL ของ backend (เว้นว่าง = ใช้ PDF จำลอง)</label>
+  <input id="url" placeholder="http://localhost:8080/report.pdf">
+
+  <label for="token">Bearer token (ถ้ามี)</label>
+  <input id="token" type="password">
+
+  <button id="preview">Preview ใน tab ใหม่</button>
+  <button id="download">ดาวน์โหลด report.pdf</button>
+  <div id="status"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+// จำลอง binary ที่ backend ส่งมา
+function mockPdf() {
+  const content = 'BT /F1 24 Tf 72 770 Td (Hello PDF from mock backend) Tj ET';
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+
+  let pdf = '%PDF-1.4\n';
+  const offsets = objects.map((body, i) => {
+    const offset = pdf.length;
+    pdf += `${i + 1} 0 obj\n${body}\nendobj\n`;
+    return offset;
+  });
+
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  pdf += offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('');
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+
+  return new TextEncoder().encode(pdf).buffer;
+}
+
+async function getPdfBlob() {
+  const url = $('url').value.trim();
+  if (!url) return new Blob([mockPdf()], { type: 'application/pdf' });
+
+  const token = $('token').value.trim();
+  const res = await fetch(url, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return new Blob([await res.arrayBuffer()], { type: 'application/pdf' });
+}
+
+$('preview').addEventListener('click', async () => {
+  // ต้องเปิด tab ก่อน await ไม่งั้นโดน popup blocker
+  const tab = window.open('', '_blank');
+  if (!tab) {
+    $('status').textContent = 'เบราว์เซอร์บล็อก popup';
+    return;
+  }
+  tab.document.body.textContent = 'กำลังโหลด PDF...';
+  $('status').textContent = '';
+
+  try {
+    const url = URL.createObjectURL(await getPdfBlob());
+    tab.location.href = url;
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (err) {
+    tab.close();
+    $('status').textContent = `ผิดพลาด: ${err.message}`;
+  }
+});
+
+$('download').addEventListener('click', async () => {
+  $('status').textContent = '';
+  try {
+    const url = URL.createObjectURL(await getPdfBlob());
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'report.pdf';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1_000);
+  } catch (err) {
+    $('status').textContent = `ผิดพลาด: ${err.message}`;
+  }
+});
+</script>
+</body>
+</html>
