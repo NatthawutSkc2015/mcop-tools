@@ -1,7 +1,7 @@
 // mcop-migrate-ui: หน้าเว็บ local กดรัน `go run . db <status|migrate|rollback|seed>` ของ mcop-service-*
 // ด้วยโค้ดจาก origin/<branch> + ไฟล์ .env.<env> ของ repo นั้น
 // โดยใช้ git worktree ชั่วคราว จึงไม่ switch branch หรือแตะไฟล์ที่กำลังแก้อยู่ (deploy ข้าม branch อยู่ใน deploy.go)
-// แท็บงานทีมอยู่ใน monitor.go · แท็บ Jobs อยู่ใน ../job-monitor · หน้า / = ../tabs.html
+// แท็บงานทีมอยู่ใน monitor.go · แท็บ Jobs อยู่ใน ../job-monitor · แท็บ Report Cache อยู่ใน ../cache-report · หน้า / = ../tabs.html
 //
 //	go run .                 # root = ../.. , เปิด http://127.0.0.1:8765
 //	go run . -root ~/x/Grit
@@ -208,6 +208,11 @@ func handler() http.Handler {
 	mux.HandleFunc("POST /api/deploy", deploy)
 	mux.HandleFunc("POST /api/drift", driftHandler) // POST: ให้ CrossOriginProtection กันเว็บอื่นสั่ง fetch
 	mux.Handle("/jobs/", jobmonitor.Handler(*root)) // แท็บ Jobs อยู่ใน ../job-monitor (ใช้ password DB จริง จึงอยู่หลังด่านเฉพาะเครื่องนี้)
+	cache := http.StripPrefix("/cache", http.FileServer(http.Dir("../cache-report"))) // แท็บ Report Cache: เพิ่ม service = เพิ่ม object ใน ../cache-report/data.json
+	mux.HandleFunc("GET /cache/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		cache.ServeHTTP(w, r)
+	})
 	files := http.StripPrefix("/monitor", http.FileServer(http.Dir(filepath.Join(monitorDir, "public"))))
 	mux.HandleFunc("GET /monitor/", func(w http.ResponseWriter, r *http.Request) {
 		// มี Last-Modified แต่ไม่มี Cache-Control = เบราว์เซอร์เดาเก็บ cache เอง iframe เลยค้างหน้าเก่าหลังแก้ไฟล์ · no-cache = เช็กทุกครั้ง (ไม่เปลี่ยนได้ 304)

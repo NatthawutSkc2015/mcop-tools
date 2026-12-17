@@ -62,6 +62,8 @@ func TestGate(t *testing.T) {
 		{"GET", "/jobs/api/repos", me, "127.0.0.1:8765", 200},
 		{"GET", "/map/data.json", me, "127.0.0.1:8765", 200},
 		{"GET", "/map/", lan, "192.168.1.5:8765", 302},
+		{"GET", "/cache/data.json", me, "127.0.0.1:8765", 200},
+		{"GET", "/cache/", lan, "192.168.1.5:8765", 302},
 	} {
 		if w := do(c.method, c.target, c.remote, c.host, ""); w.Code != c.code {
 			t.Errorf("%s %s from %s host %s = %d, want %d", c.method, c.target, c.remote, c.host, w.Code, c.code)

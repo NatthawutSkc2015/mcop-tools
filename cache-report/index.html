@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Report Cache</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap">
+<style>
+  /* ธีมเดียวกับ map-reports/index.html · 1 service = 1 object ใน data.json */
+  :root { color-scheme: dark; --bg:#111113; --card:#1f1f23; --fg:#f4f4f5; --muted:#a1a1aa; --line:#34343a; --chip:#2a2a2e; --accent:#3fd8c4; --grad:linear-gradient(90deg,#00d1a7,#0aa8d8); --on-grad:#09090b; --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 12px rgba(0,0,0,.25);
+    --p1:#ff9a62; --p1-bg:#3a2016; --p2:#f2c14e; --p2-bg:#33290f; --skip:#a1a1aa; --skip-bg:#2a2a2e; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.6 Sarabun,system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { padding:24px 16px 48px; display:grid; gap:20px; max-width:1600px; margin:0 auto; }
+  h1, h2, h3 { margin:0; line-height:1.3; text-wrap:balance; }
+  h1 { font-size:1.5rem; }
+  h2 { font-size:1.15rem; }
+  h3 { font-size:1rem; }
+  p { margin:0; }
+  button { font:inherit; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.85em; background:var(--chip); padding:1px 6px; border-radius:5px; overflow-wrap:anywhere; }
+  .tabs { display:flex; gap:6px; flex-wrap:wrap; }
+  .tabs button { padding:6px 12px; border:1px solid var(--line); border-radius:999px; background:var(--card); color:var(--fg); cursor:pointer; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:13px; }
+  .tabs button[aria-pressed="true"] { background:var(--grad); border-color:transparent; color:var(--on-grad); font-weight:600; }
+  #report { display:grid; gap:20px; }
+  .lede { font-size:1.05rem; max-width:70ch; }
+  .meta { display:flex; flex-wrap:wrap; gap:4px 16px; font-size:13px; color:var(--muted); }
+  .pills { display:flex; flex-wrap:wrap; gap:6px; }
+  .pill { display:inline-flex; align-items:center; gap:4px; padding:2px 10px; border-radius:999px; font-size:13px; font-weight:600; white-space:nowrap; }
+  .pill.p1 { color:var(--p1); background:var(--p1-bg); }
+  .pill.p2 { color:var(--p2); background:var(--p2-bg); }
+  .pill.skip { color:var(--skip); background:var(--skip-bg); }
+  .group { background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow); }
+  .group > header { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; padding:14px 16px; }
+  .group > header p { flex-basis:100%; color:var(--muted); font-size:14px; }
+  .row { display:grid; grid-template-columns:minmax(0,15rem) minmax(0,1.15fr) minmax(0,1fr); gap:20px; padding:14px 16px; border-top:1px solid var(--line); }
+  .row.two { grid-template-columns:minmax(0,15rem) minmax(0,1fr); }
+  .row.th { padding-block:8px; font-size:13px; color:var(--muted); font-weight:600; }
+  .row > div { min-width:0; display:grid; gap:2px; align-content:start; }
+  .lbl { display:none; font-size:12px; color:var(--muted); font-weight:600; }
+  .mods { display:flex; flex-wrap:wrap; gap:4px; align-content:start; }
+  .mods code { font-size:12.5px; }
+  /* endpoint: 1 บรรทัดต่อ 1 ตัว · method เป็นตัวอักษรสีความกว้างคงที่ให้ path ตรงแนว · แบ่งกลุ่มตาม route group (api / me / public / internal / admin) */
+  .more { grid-column:1 / -1; display:grid; gap:14px; padding-top:12px; border-top:1px dashed var(--line); }
+  .lbl2 { font-size:12px; color:var(--muted); font-weight:600; }
+  .hot { display:grid; gap:6px; }
+  .hot p { font-size:13px; color:var(--muted); }
+  .eg { display:grid; gap:2px; }
+  .eg-h { display:flex; gap:6px; font:600 11px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); padding:8px 8px 4px; }
+  .eg-h span { color:var(--line); }
+  .eg-h b { font-weight:400; }
+  .eps { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,26rem),1fr)); column-gap:24px; }
+  .eps li { display:flex; align-items:baseline; gap:10px; min-width:0; padding:3px 8px; border-radius:6px; }
+  .eps li:hover { background:var(--chip); }
+  .eps code { background:none; padding:0; font-size:12.5px; color:var(--fg); }
+  .eps i { font-style:normal; color:var(--accent); } /* path param เช่น :id */
+  .m { flex:none; width:3.6rem; font:700 11px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:.03em; }
+  .GET{color:#6cb2ff} .POST{color:#4fd67c} .PUT{color:#f2b544} .PATCH{color:#f2b544} .DELETE{color:#ff7a8c}
+  details { border-radius:8px; background:rgb(255 255 255 / .02); }
+  details > summary { cursor:pointer; padding:6px 8px; font-size:13px; color:var(--muted); font-weight:600; border-radius:8px; }
+  details > summary:hover { color:var(--fg); }
+  details[open] { padding-bottom:6px; }
+  .notes { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr)); }
+  .note { display:grid; gap:6px; align-content:start; font-size:14px; }
+  .note b { color:var(--fg); }
+  .empty { padding:14px; color:var(--muted); }
+  .err { color:#ff6b81; }
+  @media (max-width:760px) {
+    .row, .row.two { grid-template-columns:minmax(0,1fr); gap:10px; }
+    .row.th { display:none; }
+    .lbl { display:block; }
+  }
+</style>
+</head>
+<body>
+<main>
+<h1>Report Cache</h1>
+<div class="tabs" id="svcs" role="group" aria-label="service"></div>
+<div id="report"><p class="empty">กำลังโหลด…</p></div>
+</main>
+<script>
+const LEVEL = { p1: 'P1', p2: 'P2', skip: 'ไม่ cache' };
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+// escape ก่อนแล้วค่อยแปลง `code` / **bold** → ข้อความใน data.json ไม่มีทาง inject HTML
+const fmt = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+const paras = (s) => String(s ?? '').split('\n').map((p) => `<p>${fmt(p)}</p>`).join('');
+const store = { get() { try { return localStorage.getItem('cache-report.svc'); } catch { return null; } },
+                set(v) { try { localStorage.setItem('cache-report.svc', v); } catch {} } };
+
+// endpoint = "METHOD /path" ต่อจาก /api/{version}
+const SCOPES = [['api', null], ['me', /^\/[\w-]+\/me(\/|$)/], ['public', /^\/public\//], ['internal', /^\/internal\//], ['admin', /^\/admin\//]];
+const scope = (p) => (SCOPES.find(([, re]) => re?.test(p)) ?? SCOPES[0])[0];
+const ep = (e) => {
+  const [m, p] = e.split(' ');
+  return `<li><b class="m ${esc(m)}">${esc(m)}</b><code>${esc(p).replace(/(:[\w-]+)/g, '<i>$1</i>')}</code></li>`;
+};
+function eps(list) {
+  const groups = SCOPES.map(([s]) => [s, list.filter((e) => scope(e.split(' ')[1]) === s)]).filter(([, l]) => l.length);
+  return groups.map(([s, l]) => `<div class="eg">${groups.length > 1 ? `<div class="eg-h">${s}<span>·</span><b>${l.length}</b></div>` : ''}<ul class="eps">${l.map(ep).join('')}</ul></div>`).join('');
+}
+const fold = (title, list) => list?.length ? `<details><summary>${title} · ${list.length}</summary>${eps(list)}</details>` : '';
+function more(r) {
+  const hot = (r.hot ?? []).filter((h) => h.eps.length);
+  const html = [
+    r.upstream?.length ? `<div class="hot"><span class="lbl2">ต้นทางที่ cache (service อื่น)</span>${eps(r.upstream)}</div>` : '',
+    hot.length ? `<div class="hot"><span class="lbl2">endpoint ที่ได้ผลมากสุด</span>${hot.map((h) => `<p>${fmt(h.note)}</p>${eps(h.eps)}`).join('')}</div>` : '',
+    fold('endpoint ที่อ่านข้อมูลนี้', r.endpoints),
+    fold('ลบ key ที่ endpoint', r.invalidate),
+  ].join('');
+  return html ? `<div class="more">${html}</div>` : '';
+}
+
+function group(g) {
+  const how = g.rows.some((r) => r.how);
+  const cols = how ? ['Module', 'สิ่งที่เจอ', 'วิธี cache'] : ['Module', 'เหตุผล'];
+  const cell = (i, html) => `<div><span class="lbl">${cols[i]}</span>${html}</div>`;
+  return `<section class="group">
+    <header><span class="pill ${esc(g.level)}">${LEVEL[g.level] ?? esc(g.level)}</span><h2>${esc(g.title)}</h2>${g.desc ? `<p>${fmt(g.desc)}</p>` : ''}</header>
+    <div class="row th${how ? '' : ' two'}">${cols.map((c) => `<div>${c}</div>`).join('')}</div>
+    ${g.rows.map((r) => `<div class="row${how ? '' : ' two'}">
+      ${cell(0, `<div class="mods">${r.modules.map((m) => `<code>${esc(m)}</code>`).join('')}</div>`)}
+      ${cell(1, paras(r.found))}
+      ${how ? cell(2, paras(r.how)) : ''}
+      ${more(r)}
+    </div>`).join('')}
+  </section>`;
+}
+
+function render(s) {
+  const count = (lv) => s.groups.filter((g) => g.level === lv).reduce((n, g) => n + g.rows.length, 0);
+  document.getElementById('report').innerHTML = `
+    <p class="lede">${fmt(s.summary)}</p>
+    <div class="meta"><span>${esc(s.branch)} @ <code>${esc(s.commit)}</code></span><span>${esc(s.date)}</span>${s.note ? `<span>${fmt(s.note)}</span>` : ''}</div>
+    <div class="pills">${Object.keys(LEVEL).filter(count).map((lv) => `<span class="pill ${lv}">${LEVEL[lv]} · ${count(lv)} กลุ่ม</span>`).join('')}</div>
+    ${s.groups.map(group).join('')}
+    ${s.cautions?.length ? `<h2>ข้อควรระวังก่อนเริ่ม</h2><div class="notes">${s.cautions.map((c) => `<div class="note"><h3>${esc(c.title)}</h3>${paras(c.body)}</div>`).join('')}</div>` : ''}`;
+}
+
+fetch('data.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : Promise.reject(new Error('โหลด data.json ไม่ได้ (' + r.status + ')'))).then((list) => {
+  const nav = document.getElementById('svcs');
+  const pick = (name) => {
+    const s = list.find((x) => x.service === name) ?? list[0];
+    store.set(s.service);
+    for (const b of nav.children) b.setAttribute('aria-pressed', String(b.dataset.svc === s.service));
+    render(s);
+  };
+  nav.innerHTML = list.map((s) => `<button type="button" data-svc="${esc(s.service)}">${esc(s.service)}</button>`).join('');
+  nav.onclick = (e) => e.target.dataset?.svc && pick(e.target.dataset.svc);
+  pick(store.get());
+}).catch((e) => { document.getElementById('report').innerHTML = `<p class="empty err">${esc(e.message)}</p>`; });
+</script>
+</body>
+</html>

@@ -1,0 +1,1500 @@
+[
+ {
+  "service": "mcop-service-member",
+  "branch": "develop",
+  "commit": "4ac17d74",
+  "date": "2026-12-17",
+  "summary": "สิ่งที่ควร cache ส่วนใหญ่คือ master data ใน entity layer กับ token ของ Keycloak ส่วนข้อมูลสมาชิก ธุรกรรม และการเงินไม่ควร cache",
+  "note": "call sites นับเฉพาะนอก `app/modules/entities` และไม่รวม test · path อ้างจาก `app/modules/` ยกเว้นที่ขึ้นต้นด้วย `routes/` หรือ `internal/` · endpoint ทุกตัวต่อจาก `/api/{version}`",
+  "groups": [
+   {
+    "level": "p1",
+    "title": "ควรทำก่อน",
+    "desc": "อ่านบ่อยมาก เขียนน้อย และหลายจุดเกิด N+1 query หรือยิง HTTP ซ้ำโดยไม่จำเป็น",
+    "rows": [
+     {
+      "modules": [
+       "province-setting",
+       "districts",
+       "sub-district-setting",
+       "zipcode"
+      ],
+      "found": "ถูกเรียก by-ID มากที่สุด (call sites 38 / 52 / 50 / 47) และหลายจุดเรียกใน loop จนเกิด N+1 เช่น `register/register-info.svc.go:708-752` ยิง 5 query ต่อผู้รับผลประโยชน์ 1 คน และ `member-beneficiary-persons/member-beneficiary-persons.list.svc.go:78-123` ยิง 5 query ต่อ 1 แถว",
+      "how": "cache `GetXxxByID` กับ list ทั้งหมด ข้อมูลมีหน้า CRUD ให้แอดมินแก้ได้ จึงต้องลบ key เมื่อ create, update, delete, update-status และ update-sorting",
+      "endpoints": [
+       "GET /internal/member/:id",
+       "POST /internal/member/beneficiary/:id",
+       "GET /internal/member/info/beneficiaries/:id",
+       "GET /internal/member/info/beneficiaries/asset-type/:asset-type/asset-id/:asset-id",
+       "POST /internal/member/member-ids",
+       "GET /internal/member/system/agency",
+       "POST /internal/member/system/districts-ids",
+       "GET /internal/member/system/districts/:id",
+       "POST /internal/member/system/education-academies",
+       "GET /internal/member/system/education-academies/:id",
+       "POST /internal/member/system/provinces-ids",
+       "GET /internal/member/system/provinces/:id",
+       "POST /internal/member/system/sub-districts-ids",
+       "GET /internal/member/system/sub-districts/:id",
+       "GET /internal/member/system/system-config",
+       "GET /internal/member/system/zipcode/:id",
+       "POST /internal/member/system/zipcodes-ids",
+       "GET /member/:id",
+       "GET /member/info/address",
+       "GET /member/info/address/:id",
+       "PATCH /member/info/address/:id",
+       "GET /member/info/beneficiaries/:id",
+       "GET /member/info/beneficiaries/asset-type/:asset-type/asset-id/:asset-id",
+       "GET /member/info/beneficiary-asset/group/:group-id",
+       "GET /member/info/beneficiary-person",
+       "GET /member/info/beneficiary-person/:id",
+       "POST /member/info/board",
+       "GET /member/info/board/:id",
+       "PATCH /member/info/board/:id",
+       "GET /member/info/employments",
+       "GET /member/info/employments/:id",
+       "GET /member/info/member-educations",
+       "GET /member/info/member-educations/:id",
+       "GET /member/info/relate-person",
+       "GET /member/info/relate-person/:id",
+       "GET /member/internal/:id",
+       "GET /member/me/:id",
+       "GET /member/me/info/address",
+       "GET /member/me/info/beneficiary-person",
+       "GET /member/me/info/beneficiary-person/:id",
+       "GET /member/me/info/board/:id",
+       "GET /member/me/info/education",
+       "GET /member/me/info/education/:id",
+       "GET /member/me/info/relate-person",
+       "GET /member/me/info/relate-person/:id",
+       "POST /member/me/welfare-requests/accident-organ-loss",
+       "POST /member/me/welfare-requests/child-education",
+       "POST /member/me/welfare-requests/disaster",
+       "POST /member/me/welfare-requests/other",
+       "GET /member/register/:id",
+       "POST /member/register/member-classes/:member-classes",
+       "GET /member/system/agency",
+       "GET /member/system/agency/:id",
+       "GET /member/system/districts",
+       "GET /member/system/districts/:id",
+       "GET /member/system/education-academies",
+       "GET /member/system/education-academies/:id",
+       "GET /member/system/provinces",
+       "GET /member/system/provinces/:id",
+       "GET /member/system/sub-districts",
+       "GET /member/system/sub-districts/:id",
+       "GET /member/system/system-config",
+       "GET /member/system/zipcode",
+       "GET /member/system/zipcode/:id",
+       "POST /member/welfare-requests/accident-organ-loss",
+       "POST /member/welfare-requests/child-education",
+       "POST /member/welfare-requests/disaster",
+       "POST /member/welfare-requests/other",
+       "GET /public/member/register/:id",
+       "POST /public/member/register/member-classes/:member-class",
+       "GET /public/member/system/agency",
+       "GET /public/member/system/districts",
+       "GET /public/member/system/districts/:id",
+       "GET /public/member/system/education-academies",
+       "GET /public/member/system/education-academies/:id",
+       "GET /public/member/system/provinces",
+       "GET /public/member/system/provinces/:id",
+       "GET /public/member/system/sub-districts",
+       "GET /public/member/system/sub-districts/:id",
+       "GET /public/member/system/system-config",
+       "GET /public/member/system/zipcode",
+       "GET /public/member/system/zipcode/:id"
+      ],
+      "hot": [
+       {
+        "eps": [
+         "GET /member/register/:id",
+         "GET /public/member/register/:id"
+        ],
+        "note": "N+1: 5 query ต่อผู้รับผลประโยชน์ 1 คน และต่อกรรมการ 1 คน (`register/register-info.svc.go:708-752`, `:937-1012`)"
+       },
+       {
+        "eps": [
+         "GET /member/register/:id/history/:audit_id"
+        ],
+        "note": "`register/register-audit-info.svc.go` มี lookup 60 จุดกระจายใน 32 loop"
+       },
+       {
+        "eps": [
+         "GET /member/info/beneficiary-person",
+         "GET /member/me/info/beneficiary-person"
+        ],
+        "note": "5 query ต่อ 1 แถว (`member-beneficiary-persons/member-beneficiary-persons.list.svc.go:78-123`)"
+       }
+      ],
+      "invalidate": [
+       "POST /member/system/districts",
+       "PATCH /member/system/districts/:id",
+       "DELETE /member/system/districts/:id",
+       "PATCH /member/system/districts/:id/status",
+       "PATCH /member/system/districts/sorting",
+       "POST /member/system/provinces",
+       "PATCH /member/system/provinces/:id",
+       "DELETE /member/system/provinces/:id",
+       "PATCH /member/system/provinces/:id/status",
+       "PATCH /member/system/provinces/sorting",
+       "POST /member/system/sub-districts",
+       "PATCH /member/system/sub-districts/:id",
+       "DELETE /member/system/sub-districts/:id",
+       "PATCH /member/system/sub-districts/:id/status",
+       "PATCH /member/system/sub-districts/sorting",
+       "POST /member/system/zipcode",
+       "PATCH /member/system/zipcode/:id",
+       "DELETE /member/system/zipcode/:id",
+       "PATCH /member/system/zipcode/:id/status",
+       "PATCH /member/system/zipcode/sorting"
+      ]
+     },
+     {
+      "modules": [
+       "relationships",
+       "prefixes",
+       "genders",
+       "marital-statuses",
+       "job-position",
+       "banks",
+       "bank-branches",
+       "education-degrees",
+       "education-levels",
+       "education-programs",
+       "edu-academy-setting"
+      ],
+      "found": "เป็น lookup ที่ถูกเรียกซ้ำในหน้า info ของ register, member และ beneficiary ทุกตัวเปิดเป็น public route ที่ไม่ต้อง auth ใน `routes/public.go`",
+      "how": "แบบเดียวกับข้อมูลที่อยู่ cache ยังช่วยกันไม่ให้ traffic จากภายนอกวิ่งตรงเข้า DB",
+      "endpoints": [
+       "GET /internal/member/:id",
+       "POST /internal/member/beneficiary/:id",
+       "POST /internal/member/employee-ids",
+       "GET /internal/member/employee/:id",
+       "GET /internal/member/info/beneficiaries/:id",
+       "GET /internal/member/info/beneficiaries/asset-type/:asset-type/asset-id/:asset-id",
+       "GET /internal/member/info/signatory",
+       "GET /internal/member/member-bank/account/:account_no",
+       "POST /internal/member/member-banks/member-ids",
+       "POST /internal/member/member-ids",
+       "GET /internal/member/system/bank-branches",
+       "GET /internal/member/system/bank-branches/:id",
+       "POST /internal/member/system/bank-branches/bank-ids",
+       "GET /internal/member/system/bank/:name",
+       "GET /internal/member/system/banks",
+       "GET /internal/member/system/banks/:id",
+       "POST /internal/member/system/banks/bank-ids",
+       "GET /internal/member/system/education-academies/:id",
+       "POST /internal/member/system/education-academies/list-by-ids",
+       "POST /internal/member/system/education-academy-ids",
+       "POST /internal/member/system/education-degrees-ids",
+       "GET /internal/member/system/education-degrees/:id",
+       "POST /internal/member/system/education-degrees/list-by-ids",
+       "POST /internal/member/system/education-programs-ids",
+       "GET /internal/member/system/education-programs/:id",
+       "POST /internal/member/system/education-programs/list-by-ids",
+       "GET /internal/member/system/genders/:id",
+       "POST /internal/member/system/genders/gender-ids",
+       "POST /internal/member/system/genders/list-by-ids",
+       "POST /internal/member/system/job-positions/positions-ids",
+       "GET /internal/member/system/prefix",
+       "GET /internal/member/system/prefix/:id",
+       "POST /internal/member/system/prefix/list-by-ids",
+       "POST /internal/member/system/relationships/relationships-ids",
+       "GET /member",
+       "GET /member/:id",
+       "POST /member/admin/register/:id/approve",
+       "GET /member/employee/:id",
+       "GET /member/employee/list",
+       "GET /member/employee/me",
+       "GET /member/info/banks/:id",
+       "GET /member/info/beneficiaries",
+       "GET /member/info/beneficiaries/:id",
+       "GET /member/info/beneficiaries/asset-type/:asset-type/asset-id/:asset-id",
+       "GET /member/info/beneficiary-asset/group/:group-id",
+       "GET /member/info/beneficiary-person",
+       "GET /member/info/beneficiary-person/:id",
+       "POST /member/info/board",
+       "GET /member/info/board/:id",
+       "PATCH /member/info/board/:id",
+       "GET /member/info/member-edit-request",
+       "GET /member/info/member-edit-request/:id",
+       "GET /member/info/member-edit-request/member",
+       "GET /member/info/member-educations",
+       "POST /member/info/member-educations",
+       "GET /member/info/member-educations/:id",
+       "PATCH /member/info/member-educations/:id",
+       "GET /member/info/relate-person",
+       "GET /member/info/relate-person/:id",
+       "GET /member/info/signatory",
+       "PATCH /member/info/signatory",
+       "GET /member/info/signatory/detail",
+       "GET /member/internal/:id",
+       "GET /member/me/:id",
+       "GET /member/me/info/banks/:id",
+       "GET /member/me/info/beneficiaries",
+       "GET /member/me/info/beneficiaries/:id",
+       "GET /member/me/info/beneficiary-person",
+       "GET /member/me/info/beneficiary-person/:id",
+       "GET /member/me/info/board/:id",
+       "GET /member/me/info/education",
+       "GET /member/me/info/education/:id",
+       "GET /member/me/info/member-edit-request/:id",
+       "GET /member/me/info/member-edit-request/member",
+       "GET /member/me/info/relate-person",
+       "GET /member/me/info/relate-person/:id",
+       "GET /member/me/info/signatory",
+       "GET /member/me/info/signatory/detail",
+       "GET /member/me/welfare-requests",
+       "GET /member/me/welfare-requests/:id",
+       "DELETE /member/me/welfare-requests/:id",
+       "POST /member/me/welfare-requests/:id/cancel",
+       "POST /member/me/welfare-requests/child-education",
+       "POST /member/me/welfare-requests/family-death",
+       "POST /member/me/welfare-requests/member-death",
+       "GET /member/me/welfares/associate-member-death",
+       "GET /member/me/welfares/member-death",
+       "GET /member/register",
+       "GET /member/register-meetings/meetings/:id",
+       "GET /member/register/:id",
+       "PATCH /member/register/:id",
+       "POST /member/register/generate-member-no",
+       "POST /member/register/member-classes/:member-classes",
+       "GET /member/standing-orders",
+       "POST /member/standing-orders",
+       "GET /member/standing-orders/:id",
+       "PATCH /member/standing-orders/:id",
+       "GET /member/system/bank-branches",
+       "GET /member/system/bank-branches/:id",
+       "GET /member/system/bank-branches/internal",
+       "GET /member/system/banks",
+       "GET /member/system/banks/:id",
+       "GET /member/system/education-academies",
+       "GET /member/system/education-academies/:id",
+       "GET /member/system/education-degrees",
+       "GET /member/system/education-degrees/:id",
+       "GET /member/system/education-levels",
+       "GET /member/system/education-levels/:id",
+       "GET /member/system/education-programs",
+       "GET /member/system/education-programs/:id",
+       "GET /member/system/genders",
+       "GET /member/system/genders/:id",
+       "GET /member/system/job-position",
+       "GET /member/system/job-position/:id",
+       "GET /member/system/marital-statuses",
+       "GET /member/system/marital-statuses/:id",
+       "GET /member/system/prefix",
+       "GET /member/system/prefix/:id",
+       "GET /member/system/relationships",
+       "GET /member/system/relationships/:id",
+       "GET /member/welfare-requests",
+       "GET /member/welfare-requests/:id",
+       "GET /member/welfare-requests/approvals",
+       "POST /member/welfare-requests/child-education",
+       "POST /member/welfare-requests/family-death",
+       "POST /member/welfare-requests/member-death",
+       "GET /member/welfare-requests/reviewed",
+       "GET /public/member/register/:id",
+       "POST /public/member/register/member-classes/:member-class",
+       "GET /public/member/system/bank-branches",
+       "GET /public/member/system/banks",
+       "GET /public/member/system/education-academies",
+       "GET /public/member/system/education-academies/:id",
+       "GET /public/member/system/education-degrees",
+       "GET /public/member/system/education-degrees/:id",
+       "GET /public/member/system/education-levels",
+       "GET /public/member/system/education-levels/:id",
+       "GET /public/member/system/education-programs",
+       "GET /public/member/system/education-programs/:id",
+       "GET /public/member/system/genders",
+       "GET /public/member/system/job-position",
+       "GET /public/member/system/marital-statuses",
+       "GET /public/member/system/marital-statuses/:id",
+       "GET /public/member/system/prefix",
+       "GET /public/member/system/prefix/:id",
+       "GET /public/member/system/relationships",
+       "GET /public/member/system/relationships/:id"
+      ],
+      "hot": [
+       {
+        "eps": [
+         "GET /member/register/:id",
+         "GET /public/member/register/:id"
+        ],
+        "note": "N+1: 5 query ต่อผู้รับผลประโยชน์ 1 คน และต่อกรรมการ 1 คน (`register/register-info.svc.go:708-752`, `:937-1012`)"
+       },
+       {
+        "eps": [
+         "GET /internal/member/system/banks/:id",
+         "GET /internal/member/system/bank-branches/:id",
+         "GET /internal/member/system/prefix/:id"
+        ],
+        "note": "finance เรียก endpoint เหล่านี้ใน loop (ดูรายงาน mcop-service-finance)"
+       }
+      ],
+      "invalidate": [
+       "POST /internal/member/system/education-degrees",
+       "POST /member/system/bank-branches",
+       "PATCH /member/system/bank-branches/:id",
+       "DELETE /member/system/bank-branches/:id",
+       "PATCH /member/system/bank-branches/:id/status",
+       "PATCH /member/system/bank-branches/sorting",
+       "POST /member/system/banks",
+       "PATCH /member/system/banks/:id",
+       "DELETE /member/system/banks/:id",
+       "PATCH /member/system/banks/:id/status",
+       "PATCH /member/system/banks/sorting",
+       "POST /member/system/education-academies",
+       "PATCH /member/system/education-academies/:id",
+       "DELETE /member/system/education-academies/:id",
+       "PATCH /member/system/education-academies/:id/status",
+       "PATCH /member/system/education-academies/sorting",
+       "POST /member/system/education-degrees",
+       "PATCH /member/system/education-degrees/:id",
+       "DELETE /member/system/education-degrees/:id",
+       "PATCH /member/system/education-degrees/:id/status",
+       "PATCH /member/system/education-degrees/sorting",
+       "POST /member/system/education-levels",
+       "PATCH /member/system/education-levels/:id",
+       "DELETE /member/system/education-levels/:id",
+       "PATCH /member/system/education-levels/:id/status",
+       "PATCH /member/system/education-levels/sorting",
+       "POST /member/system/education-programs",
+       "PATCH /member/system/education-programs/:id",
+       "DELETE /member/system/education-programs/:id",
+       "PATCH /member/system/education-programs/:id/status",
+       "PATCH /member/system/education-programs/sorting",
+       "POST /member/system/job-position",
+       "PATCH /member/system/job-position/:id",
+       "DELETE /member/system/job-position/:id",
+       "PATCH /member/system/job-position/:id/status",
+       "PATCH /member/system/job-position/sorting",
+       "POST /member/system/marital-statuses",
+       "PATCH /member/system/marital-statuses/:id",
+       "DELETE /member/system/marital-statuses/:id",
+       "PATCH /member/system/marital-statuses/:id/status",
+       "PATCH /member/system/marital-statuses/sorting",
+       "POST /member/system/prefix",
+       "PATCH /member/system/prefix/:id",
+       "DELETE /member/system/prefix/:id",
+       "PATCH /member/system/prefix/:id/status",
+       "PATCH /member/system/prefix/sorting",
+       "POST /member/system/relationships",
+       "PATCH /member/system/relationships/:id",
+       "DELETE /member/system/relationships/:id",
+       "PATCH /member/system/relationships/:id/status",
+       "PATCH /member/system/relationships/sorting"
+      ]
+     },
+     {
+      "modules": [
+       "system-config"
+      ],
+      "found": "มีแถวเดียว แต่ถูกอ่านทั้งจาก public (`routes/public.go:34`) และ internal (`routes/internal.go:57`) ที่ service อื่นเรียกเข้ามา",
+      "how": "cache ทั้งแถว แล้วลบ key ใน `UpdateSystemConfig`",
+      "endpoints": [
+       "GET /internal/member/system/system-config",
+       "GET /member/system/system-config",
+       "GET /public/member/system/system-config"
+      ],
+      "hot": [
+       {
+        "eps": [
+         "GET /internal/member/system/system-config"
+        ],
+        "note": "finance เรียกทุกครั้งที่สร้าง PDF"
+       }
+      ],
+      "invalidate": [
+       "PATCH /member/system/system-config/:id"
+      ]
+     },
+     {
+      "modules": [
+       "keycloak-admin"
+      ],
+      "found": "`doJSON` ขอ token ใหม่ทุกครั้งที่เรียก admin API (`keycloak-admin/keycloak-admin-client.go:74`) มี 32 จุดที่เรียกใช้ ทำให้ 1 operation ต้องยิง HTTP 2 ครั้ง ยิ่ง bulk-approve ก็ยิ่งยิงหลายรอบ",
+      "how": "เก็บ token ไว้ใน memory (`sync.Mutex` + token + เวลาหมดอายุ) และขอใหม่เมื่อเหลือ `expires_in − 30s` ไม่ต้องใช้ Redis",
+      "endpoints": [
+       "POST /member/admin/register/:id/approve",
+       "POST /member/auth/create-password",
+       "POST /member/auth/reset-password",
+       "POST /member/employee/create",
+       "POST /member/keycloak-admin/disable-users",
+       "POST /member/keycloak-admin/groups",
+       "POST /member/keycloak-admin/outsiders",
+       "PATCH /member/keycloak-admin/reset-password",
+       "POST /member/keycloak-admin/reset-password-outsider",
+       "POST /member/keycloak-admin/roles",
+       "POST /member/keycloak-admin/setup/group-config",
+       "POST /member/otp/forgot-password",
+       "POST /member/register-meetings/:id/review",
+       "POST /member/register/bulk-approve"
+      ],
+      "hot": [
+       {
+        "eps": [
+         "POST /member/register-meetings/:id/review",
+         "POST /member/register/bulk-approve"
+        ],
+        "note": "สร้าง user ใน Keycloak หลายคนในคำขอเดียว ทุกคำสั่งขอ token ใหม่"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "level": "p2",
+    "title": "ควรทำ",
+    "desc": "ได้ผลน้อยกว่า P1 หรือต้องระวังเรื่องข้อมูลค้างมากกว่า",
+    "rows": [
+     {
+      "modules": [
+       "hrm",
+       "positions / divisions"
+      ],
+      "found": "`ListPositionsByIDs` และ `ListDivisionsByIDs` (`welfare/welfare-position-helper.go:85, 164`) ข้ามไปเรียก HRM service ทุกครั้ง",
+      "how": "ข้อมูลเปลี่ยนน้อย ใช้ TTL 5–15 นาทีได้",
+      "endpoints": [
+       "GET /member/welfare-requests/approvals",
+       "GET /member/welfares/accident-organ-loss",
+       "GET /member/welfares/associate-member-death",
+       "GET /member/welfares/child-education",
+       "GET /member/welfares/disaster",
+       "GET /member/welfares/family-death",
+       "GET /member/welfares/member-death",
+       "GET /member/welfares/other"
+      ]
+     },
+     {
+      "modules": [
+       "hrm",
+       "employees (แสดงชื่อ)"
+      ],
+      "found": "`ListByIDs` ใน `welfare/welfare-request-read-helper.go:244` และ `standing-order/standing-order.svc.go:620`",
+      "how": "TTL สั้น 1–5 นาที เพราะสถานะพนักงานเปลี่ยนได้",
+      "endpoints": [
+       "GET /member/me/welfare-requests",
+       "GET /member/standing-order-groups",
+       "GET /member/standing-order-groups/:id",
+       "GET /member/standing-orders",
+       "GET /member/standing-orders/:id",
+       "GET /member/welfare-requests",
+       "GET /member/welfare-requests/approvals",
+       "GET /member/welfare-requests/reviewed"
+      ]
+     },
+     {
+      "modules": [
+       "agency"
+      ],
+      "found": "อ่านเยอะ (44 call sites, `/agency/all` แบบ public และ `list-by-ids` ที่ service อื่นเรียก) แต่แอดมินแก้ sorting, status และ can-register บ่อยกว่า master data ตัวอื่น",
+      "how": "ลบ key ทุกครั้งที่มี write",
+      "endpoints": [
+       "GET /internal/member/:id",
+       "GET /internal/member/agency",
+       "GET /internal/member/agency/all",
+       "POST /internal/member/member-ids",
+       "GET /internal/member/system/agency",
+       "GET /internal/member/system/agency/:id",
+       "POST /internal/member/system/agency/get-by-parent-ids",
+       "POST /internal/member/system/agency/list-by-ids",
+       "GET /member",
+       "GET /member/:id",
+       "POST /member/admin/register/:id/approve",
+       "GET /member/info/clan",
+       "GET /member/info/clan/:id",
+       "GET /member/info/relate-person",
+       "GET /member/info/relate-person/:id",
+       "GET /member/internal/:id",
+       "GET /member/me/:id",
+       "GET /member/me/info/clan",
+       "GET /member/me/info/clan/:id",
+       "GET /member/me/info/relate-person",
+       "GET /member/me/info/relate-person/:id",
+       "GET /member/me/welfare-requests",
+       "POST /member/me/welfare-requests/member-death",
+       "GET /member/me/welfares/associate-member-death",
+       "GET /member/me/welfares/member-death",
+       "GET /member/register",
+       "GET /member/register-meetings/meetings/:id",
+       "GET /member/register/:id",
+       "POST /member/register/generate-member-no",
+       "POST /member/register/member-classes/:member-classes",
+       "GET /member/system/agency",
+       "GET /member/system/agency/:id",
+       "GET /member/system/agency/all",
+       "POST /member/system/agency/list-by-ids",
+       "GET /member/welfare-requests",
+       "GET /member/welfare-requests/approvals",
+       "POST /member/welfare-requests/member-death",
+       "GET /member/welfare-requests/reviewed",
+       "GET /public/member/agency/all",
+       "GET /public/member/register/:id",
+       "POST /public/member/register/member-classes/:member-class",
+       "GET /public/member/system/agency"
+      ],
+      "invalidate": [
+       "POST /member/system/agency",
+       "PATCH /member/system/agency/:id",
+       "DELETE /member/system/agency/:id",
+       "PATCH /member/system/agency/:id/canregister",
+       "PATCH /member/system/agency/:id/status",
+       "PATCH /member/system/agency/sorting"
+      ]
+     },
+     {
+      "modules": [
+       "member-classes",
+       "member-class-register-document",
+       "member-class-register-periods",
+       "fee-types",
+       "salary-setting",
+       "signature-setting",
+       "user-class-setting",
+       "punishment-level",
+       "watchlist-types",
+       "member-edit-request-types",
+       "member-files-type"
+      ],
+      "found": "เป็น config ที่แอดมินแก้ อ่านมากกว่าเขียน",
+      "how": "cache แถวข้อมูลแล้วลบ key เมื่อเขียน สำหรับ register-periods ให้ cache แค่แถวข้อมูล และคำนวณว่าเปิดรับสมัครอยู่หรือไม่ตอนอ่านทุกครั้ง",
+      "endpoints": [
+       "GET /internal/member/:id",
+       "POST /internal/member/member-ids",
+       "GET /internal/member/system/member-classes",
+       "GET /internal/member/system/member-classes/:id",
+       "GET /member",
+       "GET /member/:id",
+       "POST /member/admin/register/:id/approve",
+       "GET /member/info/member-class-file-types",
+       "GET /member/info/member-file-types",
+       "GET /member/info/watchlist/:id",
+       "PATCH /member/info/watchlist/:id",
+       "GET /member/internal/:id",
+       "GET /member/me/:id",
+       "GET /member/me/info/member-class-file-types",
+       "GET /member/me/info/watchlist",
+       "GET /member/me/info/watchlist/:id",
+       "GET /member/register",
+       "GET /member/register-meetings/meetings/:id",
+       "GET /member/register/:id",
+       "PATCH /member/register/:id",
+       "POST /member/register/generate-member-no",
+       "POST /member/register/member-classes/:member-classes",
+       "GET /member/system/fee-types",
+       "GET /member/system/fee-types/:id",
+       "GET /member/system/member-class-register-document",
+       "GET /member/system/member-class-register-document/:id",
+       "GET /member/system/member-class-register-periods",
+       "GET /member/system/member-class-register-periods/:id",
+       "GET /member/system/member-classes",
+       "GET /member/system/member-classes/:id",
+       "GET /member/system/member-edit-request-types",
+       "GET /member/system/member-edit-request-types/:id",
+       "GET /member/system/punishment-level",
+       "GET /member/system/punishment-level/:id",
+       "GET /member/system/salary-setting",
+       "GET /member/system/salary-setting/:id",
+       "GET /member/system/signature-types",
+       "GET /member/system/signature-types/:id",
+       "GET /member/system/watchlist-types",
+       "GET /member/system/watchlist-types/:id",
+       "GET /public/member/member-classes",
+       "GET /public/member/member-classes/:id",
+       "GET /public/member/register/:id",
+       "POST /public/member/register/member-classes/:member-class",
+       "GET /public/member/system/member-class-register-document",
+       "GET /public/member/system/member-class-register-document/:id",
+       "GET /public/member/system/member-class-register-periods",
+       "GET /public/member/system/member-classes",
+       "GET /public/member/system/member-classes/:member-classes-id"
+      ],
+      "invalidate": [
+       "POST /member/system/fee-types",
+       "PATCH /member/system/fee-types/:id",
+       "DELETE /member/system/fee-types/:id",
+       "PATCH /member/system/fee-types/:id/status",
+       "PATCH /member/system/fee-types/sorting",
+       "POST /member/system/member-class-register-document",
+       "PATCH /member/system/member-class-register-document/:id",
+       "DELETE /member/system/member-class-register-document/:id",
+       "PATCH /member/system/member-class-register-document/:id/status",
+       "PATCH /member/system/member-class-register-document/sorting",
+       "POST /member/system/member-class-register-periods",
+       "PATCH /member/system/member-class-register-periods/:id",
+       "DELETE /member/system/member-class-register-periods/:id",
+       "POST /member/system/member-classes",
+       "PATCH /member/system/member-classes/:id",
+       "DELETE /member/system/member-classes/:id",
+       "PATCH /member/system/member-classes/:id/status",
+       "PATCH /member/system/member-classes/sorting",
+       "POST /member/system/member-edit-request-types",
+       "PATCH /member/system/member-edit-request-types/:id",
+       "DELETE /member/system/member-edit-request-types/:id",
+       "POST /member/system/punishment-level",
+       "PATCH /member/system/punishment-level/:id",
+       "DELETE /member/system/punishment-level/:id",
+       "PATCH /member/system/punishment-level/:id/status",
+       "PATCH /member/system/punishment-level/sorting",
+       "POST /member/system/salary-setting",
+       "PATCH /member/system/salary-setting/:id",
+       "DELETE /member/system/salary-setting/:id",
+       "PATCH /member/system/salary-setting/:id/status",
+       "PATCH /member/system/salary-setting/sorting",
+       "POST /member/system/signature-types",
+       "PATCH /member/system/signature-types/:id",
+       "DELETE /member/system/signature-types/:id",
+       "PATCH /member/system/signature-types/:id/status",
+       "PATCH /member/system/signature-types/sorting",
+       "POST /member/system/watchlist-types",
+       "PATCH /member/system/watchlist-types/:id",
+       "DELETE /member/system/watchlist-types/:id",
+       "PATCH /member/system/watchlist-types/:id/status",
+       "PATCH /member/system/watchlist-types/sorting"
+      ]
+     }
+    ]
+   },
+   {
+    "level": "skip",
+    "title": "ไม่ควร cache",
+    "rows": [
+     {
+      "modules": [
+       "member-*",
+       "register",
+       "welfare requests",
+       "standing-order",
+       "member-edit-request"
+      ],
+      "found": "เป็นข้อมูลส่วนบุคคลและธุรกรรมที่เขียนบ่อย ถ้าข้อมูลค้างจะแสดงผลผิด ให้แก้ N+1 แทน"
+     },
+     {
+      "modules": [
+       "proxy"
+      ],
+      "found": "finance, stock, lending และ storage เป็นยอดเงินและหุ้นแบบ real-time"
+     },
+     {
+      "modules": [
+       "welfare-authority"
+      ],
+      "found": "**ห้าม cache ข้ามคำขอ** `stepScopeCache` (`welfare/welfare-authority.go:177-224`) cache อยู่แค่ภายในคำขอเดียว ซึ่งถูกต้องแล้ว ถ้า cache ข้ามคำขอแล้วผู้ถือตำแหน่งเปลี่ยน ระบบจะเลือกผู้อนุมัติผิดคน"
+     },
+     {
+      "modules": [
+       "auth-mid"
+      ],
+      "found": "ทำแค่ parse JWT claims ไม่มี I/O ให้ cache"
+     },
+     {
+      "modules": [
+       "auth",
+       "idempotency",
+       "member-otps"
+      ],
+      "found": "เกี่ยวกับความปลอดภัยหรือสถานะที่ต้องถูกต้องเสมอ idempotency ใช้ Redis อยู่แล้ว"
+     },
+     {
+      "modules": [
+       "audit",
+       "change-log",
+       "sms",
+       "sendgrid"
+      ],
+      "found": "เขียนอย่างเดียวหรือส่งออกไปภายนอก ไม่มีการอ่านซ้ำให้ cache"
+     }
+    ]
+   }
+  ],
+  "cautions": [
+   {
+    "title": "แก้ N+1 ก่อนหรือพร้อมกับ cache",
+    "body": "batch getter มีให้ใช้อยู่แล้ว เช่น `GetDistrictsByIDs`, `GetZipcodesByIDs` และ `GetRelationshipsByIDs` ใน `entities/inf/interface.go`\n`member-relate-persons/member-relate-persons-list.svc.go:126-230` เป็นตัวอย่างที่ทำถูกแล้ว ให้ copy pattern นี้ไปใช้ใน register-info และ member-beneficiary-persons"
+   },
+   {
+    "title": "เลือก Redis หรือ in-memory",
+    "body": "**Redis + ลบ key เมื่อเขียน** ถ้ารันหลาย pod ทุก pod จะเห็นข้อมูลตรงกันทันที\n**In-memory + TTL สั้น** ง่ายกว่า แต่ข้อมูลอาจค้างได้นานเท่ากับ TTL ใช้ได้กับ master data ที่แก้ไม่บ่อยเท่านั้น"
+   },
+   {
+    "title": "Redis ยังไม่พร้อมให้ cache พึ่งพา",
+    "body": "`internal/redis/redis.svc.go:27` กลืน error ตอน ping ทิ้ง ถ้า Redis ล่มตอน start ระบบจะยังรันต่อ แต่ client หลักจะไม่ถูกลงทะเบียน แล้ว `DB()` จะคืนค่า nil (บรรทัด 40)\ncache layer จึงต้องเช็คกรณีนี้และ fallback ไปอ่าน DB ไม่อย่างนั้นจะ panic"
+   }
+  ]
+ },
+ {
+  "service": "mcop-service-finance",
+  "branch": "develop",
+  "commit": "661e29578",
+  "date": "2026-12-17",
+  "summary": "finance ดึง master data จาก member, account และ HRM ผ่าน HTTP แทบทุกจุด และหลายจุดยิงใน loop สิ่งที่ได้ผลที่สุดคือ cache ที่ proxy layer กับ config ของ finance เอง ส่วนยอดเงิน ธุรกรรม และข้อมูลสมาชิกไม่ควร cache",
+  "note": "call sites นับเฉพาะนอก `app/modules/entities` และ `app/modules/proxy` ไม่รวม test · path อ้างจาก `app/modules/` ยกเว้นที่ขึ้นต้นด้วย `internal/` · endpoint ทุกตัวต่อจาก `/api/{version}`",
+  "groups": [
+   {
+    "level": "p1",
+    "title": "ควรทำก่อน",
+    "desc": "ยิง HTTP ข้าม service ซ้ำ ๆ ใน loop หรือเป็น config ที่ถูกอ่านแทบทุก flow รับ-จ่ายเงิน",
+    "rows": [
+     {
+      "modules": [
+       "proxy",
+       "banks",
+       "bank-branch"
+      ],
+      "found": "`BanksGetInfoRequest` ถูกเรียก 39 จุด (16 จุดอยู่ใน loop) และ `BankBranchGetInfoRequest` 23 จุด (4 จุดใน loop) ทุกครั้งยิง HTTP ไป member service\n`bank-branch/bank-branch-info.svc.go` มี Redis cache 5 นาทีอยู่แล้ว แต่ครอบแค่ caller ที่เรียกผ่าน module ส่วน `banks` module รับ Redis เข้ามาแต่ไม่ได้ใช้",
+      "how": "ย้าย cache ลงไปที่ proxy layer ให้ทุก caller ได้ผล ใช้ TTL 5–15 นาที เพราะ finance ไม่รู้ว่า member แก้ข้อมูลเมื่อไร\nresponse ของ bank มี `image.url` ถ้าเป็น presigned URL ต้องตั้ง TTL ให้สั้นกว่าอายุ URL",
+      "upstream": [
+       "GET /internal/member/system/banks/:id",
+       "GET /internal/member/system/bank-branches/:id"
+      ],
+      "hot": [
+       {
+        "eps": [
+         "POST /finance/billing-overpayment-resolutions",
+         "GET /finance/billings/:id/overpayment",
+         "GET /finance/finance-document-payments/voucher-transfer-external/export",
+         "GET /finance/finance-documents/:id",
+         "GET /finance/me/finance-documents/:id",
+         "POST /finance/pos/deposit",
+         "POST /finance/pos/withdraw",
+         "GET /finance/reports/finance-bank-balance/bank/:bank_id",
+         "GET /finance/statement-matchings",
+         "GET /finance/statement-matchings/pending-review/export",
+         "POST /internal/finance/counter-service-requests/loan-disbursement",
+         "GET /internal/finance/finance-documents/:id"
+        ],
+        "note": "เรียก bank หรือ bank-branch ต่อแถวใน loop"
+       }
+      ],
+      "endpoints": [
+       "GET /finance/billing-externals/:id",
+       "POST /finance/billing-overpayment-resolutions",
+       "GET /finance/billings/:id/overpayment",
+       "GET /finance/cashier-activities/:id",
+       "GET /finance/counter-service-requests/:id",
+       "POST /finance/finance-banks",
+       "GET /finance/finance-banks/:id",
+       "PATCH /finance/finance-banks/:id",
+       "GET /finance/finance-banks/summary",
+       "GET /finance/finance-code-options/:id",
+       "GET /finance/finance-document-payments/:id",
+       "PATCH /finance/finance-document-payments/:id/payment-method",
+       "GET /finance/finance-document-payments/voucher-transfer-external/export",
+       "GET /finance/finance-documents/:id",
+       "GET /finance/me/finance-documents/:id",
+       "GET /finance/me/member-accounts/:id",
+       "GET /finance/member-account-initial-requests/:id",
+       "POST /finance/member-account-initial-requests/:id/approve",
+       "POST /finance/member-account-initial-requests/juristic",
+       "GET /finance/member-accounts/:id",
+       "PATCH /finance/member-accounts/:id/interest",
+       "GET /finance/member-stock-dividend-years/export/:year",
+       "GET /finance/member-stock-requests/:id",
+       "POST /finance/pos/deposit",
+       "POST /finance/pos/withdraw",
+       "GET /finance/reports/account-interest-payout-fixed-deposit",
+       "GET /finance/reports/account-interest-payout-fixed-deposit/export",
+       "GET /finance/reports/account-interest-payout-fixed-deposit/pdf",
+       "GET /finance/reports/account-next-interest-payout",
+       "GET /finance/reports/finance-bank-balance/bank/:bank_id",
+       "GET /finance/statement-matchings",
+       "GET /finance/statement-matchings/:id",
+       "POST /finance/statement-matchings/check-delete-condition",
+       "POST /finance/statement-matchings/import",
+       "GET /finance/statement-matchings/pending-review/export",
+       "GET /internal/finance/counter-service-requests/:id",
+       "POST /internal/finance/counter-service-requests/loan-disbursement",
+       "GET /internal/finance/finance-banks/:id",
+       "GET /internal/finance/finance-documents/:id"
+      ]
+     },
+     {
+      "modules": [
+       "proxy",
+       "member-classes",
+       "prefix",
+       "agency"
+      ],
+      "found": "`MemberClassGetInfoRequest` 18 จุด (16 ใน loop), `MemberClassListAll` 17 จุด, `PrefixGetInfo` 17 จุด (7 ใน loop), `AgencyGetInfoRequest` 10 จุด (5 ใน loop)\nหนักสุดคือ report export ที่ยิง DB 1 ครั้ง + HTTP 2 ครั้งต่อแถว เช่น `report/member-stock-request-report-exports.svc.go:242-262`",
+      "how": "cache ที่ proxy layer TTL 5–15 นาที และเปลี่ยน export ไปใช้ batch ที่มีอยู่แล้ว (`GetPrefixByIDs`, `GetAgencyByIDs`)",
+      "upstream": [
+       "GET /internal/member/system/member-classes",
+       "GET /internal/member/system/member-classes/:id",
+       "GET /internal/member/system/prefix/:id",
+       "GET /internal/member/system/agency/:id"
+      ],
+      "hot": [
+       {
+        "eps": [
+         "GET /finance/member-stock-request-meetings/meetings/:id",
+         "GET /finance/member-stock-requests",
+         "GET /finance/reports/account-top-deposit/export",
+         "GET /finance/reports/member-stock-request-decrease/export",
+         "GET /finance/reports/member-stock-request-increase",
+         "GET /finance/reports/member-stock-request-increase/export",
+         "GET /finance/reports/member-stock-request/export"
+        ],
+        "note": "report / list ที่ยิง prefix และ agency ต่อสมาชิก 1 คน"
+       },
+       {
+        "eps": [
+         "GET /finance/stock-monthly-conditions",
+         "POST /finance/stock-monthly-conditions",
+         "GET /finance/stock-monthly-conditions/:id",
+         "PATCH /finance/stock-monthly-conditions/:id",
+         "GET /finance/stock-special-project-periods",
+         "POST /finance/stock-special-project-periods",
+         "GET /finance/stock-special-project-periods/:id",
+         "PATCH /finance/stock-special-project-periods/:id",
+         "GET /finance/stock-special-projects",
+         "GET /finance/stock-withdraw-limits",
+         "POST /finance/stock-withdraw-limits",
+         "GET /finance/stock-withdraw-limits/:id",
+         "PATCH /finance/stock-withdraw-limits/:id"
+        ],
+        "note": "เรียก member class ต่อแถว"
+       }
+      ],
+      "endpoints": [
+       "POST /admin/finance/pos/interest-payout",
+       "GET /finance/accounts/:account_id",
+       "GET /finance/counter-service-requests/:id",
+       "GET /finance/finance-documents/:id",
+       "GET /finance/me/finance-documents/:id",
+       "GET /finance/me/member-accounts",
+       "GET /finance/me/member-stock-dividend-years/:id",
+       "GET /finance/member-account-books/member-account/:member_account_id",
+       "GET /finance/member-account-books/member-account/:member_account_id/history/:audit_id",
+       "GET /finance/member-accounts",
+       "GET /finance/member-stock-books/member/:member_id",
+       "GET /finance/member-stock-books/member/:member_id/history/:audit_id",
+       "GET /finance/member-stock-dividend-years/:id",
+       "GET /finance/member-stock-request-meetings/meetings/:id",
+       "GET /finance/member-stock-requests",
+       "GET /finance/member-stock-requests/:id",
+       "GET /finance/member-stock-requests/:id/history/:audit_id",
+       "GET /finance/pos/interest-payout/details",
+       "GET /finance/pos/interest-payout/pending-payout/details",
+       "GET /finance/reports/account-balance-member",
+       "GET /finance/reports/account-balance-member/export",
+       "GET /finance/reports/account-balance-member/pdf",
+       "GET /finance/reports/account-balance-summary/export",
+       "GET /finance/reports/account-interest-payout-fixed-deposit",
+       "GET /finance/reports/account-interest-payout-fixed-deposit/export",
+       "GET /finance/reports/account-interest-payout-fixed-deposit/pdf",
+       "GET /finance/reports/account-interest-payout-method",
+       "GET /finance/reports/account-interest-payout-method/export",
+       "GET /finance/reports/account-next-interest-payout",
+       "GET /finance/reports/account-next-interest-payout/export",
+       "GET /finance/reports/account-next-interest-payout/pdf",
+       "GET /finance/reports/account-top-deposit/export",
+       "GET /finance/reports/member-stock-request-decrease/export",
+       "GET /finance/reports/member-stock-request-increase",
+       "GET /finance/reports/member-stock-request-increase/export",
+       "GET /finance/reports/member-stock-request/export",
+       "GET /finance/stock-monthly-conditions",
+       "POST /finance/stock-monthly-conditions",
+       "GET /finance/stock-monthly-conditions/:id",
+       "PATCH /finance/stock-monthly-conditions/:id",
+       "GET /finance/stock-special-project-periods",
+       "POST /finance/stock-special-project-periods",
+       "GET /finance/stock-special-project-periods/:id",
+       "PATCH /finance/stock-special-project-periods/:id",
+       "GET /finance/stock-special-projects",
+       "GET /finance/stock-withdraw-limits",
+       "POST /finance/stock-withdraw-limits",
+       "GET /finance/stock-withdraw-limits/:id",
+       "PATCH /finance/stock-withdraw-limits/:id",
+       "GET /internal/finance/counter-service-requests/:id",
+       "POST /internal/finance/counter-service-requests/loan-disbursement",
+       "GET /internal/finance/finance-documents/:id"
+      ]
+     },
+     {
+      "modules": [
+       "payment-methods",
+       "member-stock-transaction-types"
+      ],
+      "found": "`GetPaymentMethodByMethod` และตัวที่เกี่ยวข้องถูกเรียก 62 จุด และ `member-stock-transaction-types` 14 จุด (6 ใน loop) ไม่มีโค้ดที่เขียนสองตารางนี้เลย ข้อมูลมาจาก migration",
+      "how": "โหลดเข้า memory ครั้งเดียวแล้วเก็บไว้ ไม่ต้อง invalidate ถ้าแก้ข้อมูลผ่าน migration ให้ restart service",
+      "hot": [
+       {
+        "eps": [
+         "GET /finance/me/member-stock-transactions",
+         "POST /finance/me/member-stocks/statement-request",
+         "POST /finance/member-stock-books/print",
+         "GET /finance/member-stock-transactions"
+        ],
+        "note": "หา transaction type ต่อแถว"
+       }
+      ],
+      "endpoints": [
+       "POST /admin/finance/cashier/balance-adjustment",
+       "POST /admin/finance/counters/:id/close",
+       "GET /finance/billing-externals/:id",
+       "GET /finance/billings/:id/payments",
+       "POST /finance/cash-transfer-requests/:id/cancel",
+       "POST /finance/cash-transfer-requests/:id/confirm",
+       "POST /finance/cash-transfer-requests/:id/reject",
+       "POST /finance/cash-transfer-requests/cashier",
+       "POST /finance/cashier-activities",
+       "POST /finance/cashier-activities/:id/cancel",
+       "POST /finance/cashier-activities/:id/confirm",
+       "GET /finance/cashier-activities/:id/counter-transactions",
+       "POST /finance/cashier/balance-adjustment",
+       "POST /finance/cashier/clock-out",
+       "POST /finance/cashier/close",
+       "POST /finance/cashier/open",
+       "GET /finance/counter-service-requests",
+       "GET /finance/counter-service-requests/:id",
+       "POST /finance/counter-service-requests/payment",
+       "POST /finance/counter-service-requests/payment/export",
+       "POST /finance/counter-service-requests/payment/pdf",
+       "POST /finance/counter-service-requests/receive",
+       "GET /finance/counter-transactions/:id/purchase-stock-document",
+       "POST /finance/counters/:id/close",
+       "GET /finance/finance-documents/:id",
+       "POST /finance/finance-documents/:id/cancel",
+       "POST /finance/finance-documents/payment-voucher",
+       "POST /finance/finance-documents/receipt",
+       "POST /finance/finance-journals/post-account",
+       "GET /finance/me/finance-documents/:id",
+       "GET /finance/me/member-stock-transactions",
+       "GET /finance/me/member-stock-transactions/:id",
+       "POST /finance/me/member-stocks/statement-request",
+       "POST /finance/member-account-initial-requests/:id/approve",
+       "POST /finance/member-account-initial-requests/juristic",
+       "POST /finance/member-accounts/request-close",
+       "POST /finance/member-stock-books/print",
+       "GET /finance/member-stock-requests/:id",
+       "GET /finance/member-stock-transactions",
+       "GET /finance/member-stock-transactions/:id",
+       "POST /finance/pos/counter-service-requests/payment-approve",
+       "POST /finance/pos/counter-service-requests/receive-approve",
+       "POST /finance/pos/deposit",
+       "POST /finance/pos/member-stock-dividend-year-allocates/:id/approve",
+       "POST /finance/pos/withdraw",
+       "GET /finance/reports/purchase-and-loan-payment",
+       "GET /finance/reports/purchase-and-loan-payment/pdf",
+       "GET /internal/finance/counter-service-requests/:id",
+       "POST /internal/finance/counter-service-requests/payment",
+       "POST /internal/finance/counter-service-requests/receive",
+       "GET /internal/finance/finance-documents/:id"
+      ]
+     },
+     {
+      "modules": [
+       "finance-code",
+       "finance-code-options"
+      ],
+      "found": "`finance-code` ถูกเรียก 95 จุด (11 ใน loop) และ `finance-code-options` 57 จุด (7 ใน loop) ใช้ใน flow รับชำระ ลงบัญชี และ POS",
+      "how": "เป็นข้อมูลของ finance เอง จึงลบ key ได้ทันทีเมื่อ create, update หรือ delete ใน module finance-code และ finance-code-options",
+      "hot": [
+       {
+        "eps": [
+         "POST /finance/billing-overpayment-resolutions",
+         "POST /finance/cashier-activities/:id/confirm",
+         "POST /finance/counter-service-requests/payment",
+         "POST /finance/counter-service-requests/receive",
+         "POST /finance/finance-journals/post-account",
+         "GET /finance/me/member-stock-dividend-years/:id",
+         "GET /finance/member-account-direct-debits/:id",
+         "POST /finance/member-accounts/request-close",
+         "GET /finance/member-stock-dividend-years/:id",
+         "POST /finance/pos/counter-service-requests/payment-approve",
+         "POST /finance/pos/withdraw",
+         "POST /internal/finance/counter-service-requests/loan-disbursement",
+         "POST /internal/finance/counter-service-requests/payment",
+         "POST /internal/finance/counter-service-requests/receive"
+        ],
+        "note": "หา finance code หรือ option ต่อรายการ"
+       }
+      ],
+      "endpoints": [
+       "POST /admin/finance/cashier/balance-adjustment",
+       "POST /admin/finance/pos/interest-payout",
+       "POST /finance/accounts",
+       "POST /finance/billing-externals/:id/refund",
+       "POST /finance/billing-overpayment-resolutions",
+       "GET /finance/billings/:id/overpayment",
+       "POST /finance/cashier-activities",
+       "GET /finance/cashier-activities/:id",
+       "POST /finance/cashier-activities/:id/confirm",
+       "GET /finance/cashier-activities/:id/counter-transactions",
+       "POST /finance/cashier/balance-adjustment",
+       "POST /finance/cashier/close",
+       "POST /finance/cashier/open",
+       "GET /finance/counter-activities/:id/transactions",
+       "GET /finance/counter-service-requests",
+       "GET /finance/counter-service-requests/:id",
+       "POST /finance/counter-service-requests/payment",
+       "POST /finance/counter-service-requests/payment/check-condition",
+       "POST /finance/counter-service-requests/payment/export",
+       "POST /finance/counter-service-requests/payment/pdf",
+       "POST /finance/counter-service-requests/receive",
+       "GET /finance/counter-transactions/:id/purchase-stock-document",
+       "GET /finance/finance-code-mappings",
+       "PUT /finance/finance-code-mappings",
+       "GET /finance/finance-code-options",
+       "GET /finance/finance-code-options/:id",
+       "GET /finance/finance-codes",
+       "GET /finance/finance-codes/:id",
+       "GET /finance/finance-document-payments/:id",
+       "PATCH /finance/finance-document-payments/:id/payment-method",
+       "GET /finance/finance-document-payments/export",
+       "GET /finance/finance-documents/:id",
+       "POST /finance/finance-documents/:id/cancel",
+       "POST /finance/finance-documents/payment-voucher",
+       "POST /finance/finance-documents/receipt",
+       "POST /finance/finance-journals/post-account",
+       "GET /finance/me/finance-documents/:id",
+       "GET /finance/me/member-accounts/:id",
+       "GET /finance/me/member-stock-dividend-years/:id",
+       "GET /finance/member-account-direct-debits/:id",
+       "POST /finance/member-account-initial-requests/:id/approve",
+       "POST /finance/member-account-initial-requests/juristic",
+       "GET /finance/member-accounts/:id",
+       "GET /finance/member-accounts/:id/close-condition",
+       "POST /finance/member-accounts/close-by-order",
+       "POST /finance/member-accounts/condition-logs/force-close/cancel",
+       "POST /finance/member-accounts/request-close",
+       "POST /finance/member-accounts/service-request-close",
+       "POST /finance/member-accounts/service-request-withdraw-fee",
+       "GET /finance/member-stock-dividend-years/:id",
+       "POST /finance/member-stock-dividend-years/:id/allocate",
+       "POST /finance/member-stock-request-meetings/:id/review",
+       "POST /finance/member-stock-request-meetings/bulk-approve",
+       "POST /finance/pos/counter-service-requests/payment-approve",
+       "POST /finance/pos/counter-service-requests/receive-approve",
+       "POST /finance/pos/deposit",
+       "POST /finance/pos/member-stock-dividend-year-allocates/:id/approve",
+       "POST /finance/pos/withdraw",
+       "POST /finance/tax-certificates",
+       "POST /finance/tax-certificates/calculate",
+       "GET /internal/finance/counter-service-requests/:id",
+       "POST /internal/finance/counter-service-requests/loan-disbursement",
+       "POST /internal/finance/counter-service-requests/payment",
+       "POST /internal/finance/counter-service-requests/receive",
+       "GET /internal/finance/finance-code-mappings",
+       "GET /internal/finance/finance-code-options/references",
+       "GET /internal/finance/finance-codes",
+       "GET /internal/finance/finance-codes/:id",
+       "GET /internal/finance/finance-documents/:id"
+      ],
+      "invalidate": [
+       "POST /finance/finance-code-options",
+       "PATCH /finance/finance-code-options/:id",
+       "DELETE /finance/finance-code-options/:id",
+       "POST /finance/finance-codes",
+       "PATCH /finance/finance-codes/:id",
+       "DELETE /finance/finance-codes/:id"
+      ]
+     },
+     {
+      "modules": [
+       "stocks"
+      ],
+      "found": "`GetStocks` และ `GetLastStock` ถูกเรียก 34 จุด เป็น config หุ้น (ราคาต่อหุ้น เพดาน นโยบายซื้อ)",
+      "how": "cache แถวล่าสุด แล้วลบ key ใน `CreateStocks`, `UpdateStocks`, `UpdateWithdrawLimits`, `UpdateStockMonthly` และ `DeleteStocks`",
+      "endpoints": [
+       "POST /admin/finance/pos/purchase-stock/check-condition",
+       "GET /finance/me/member-stocks/stats",
+       "POST /finance/member-stock-requests/check-condition",
+       "POST /finance/member-stock-requests/withdraw",
+       "POST /finance/pos/counter-service-requests/payment-approve",
+       "POST /finance/pos/counter-service-requests/receive-approve",
+       "POST /finance/pos/purchase-stock/check-condition",
+       "GET /finance/reports/member-stock-request-decrease/export",
+       "GET /finance/stock-special-projects",
+       "POST /finance/stock-special-projects",
+       "GET /finance/stocks/info",
+       "POST /internal/finance/check-stock-requirement",
+       "POST /public/finance/register/check-stock-requirement"
+      ],
+      "invalidate": [
+       "PATCH /finance/stocks",
+       "PATCH /finance/stocks/monthly",
+       "PATCH /finance/stocks/withdraw"
+      ]
+     }
+    ]
+   },
+   {
+    "level": "p2",
+    "title": "ควรทำ",
+    "desc": "ได้ผลน้อยกว่า P1 หรือต้องระวังเรื่องข้อมูลค้างมากกว่า",
+    "rows": [
+     {
+      "modules": [
+       "proxy",
+       "account-charts"
+      ],
+      "found": "`AccountChartsGetInfoRequest` 19 จุด (5 ใน loop) และ `AccountChartByIDs` 12 จุด ยิงไป account service\nเคยมี Redis cache 24 ชม. ใน `account-charts/account-charts-info.svc.go` แต่ถูก comment ทิ้งตั้งแต่ commit `3e7af6d2f` (2025-11-27) โดยไม่มีเหตุผลในโค้ด",
+      "how": "ถามทีมก่อนว่าปิดเพราะอะไร ถ้าเพราะข้อมูลค้าง ให้ใช้ TTL สั้น 5 นาทีแทน 24 ชม.",
+      "upstream": [
+       "GET /internal/account/account-charts/:id",
+       "GET /internal/account/account-charts/by-ids"
+      ],
+      "hot": [
+       {
+        "eps": [
+         "POST /finance/finance-journals/post-account",
+         "POST /finance/member-accounts/request-close",
+         "POST /finance/pos/counter-service-requests/payment-approve",
+         "POST /finance/pos/withdraw"
+        ],
+        "note": "หา account chart ต่อรายการ"
+       }
+      ],
+      "endpoints": [
+       "POST /admin/finance/cashier/balance-adjustment",
+       "POST /finance/billing-externals/:id/refund",
+       "POST /finance/billing-overpayment-resolutions",
+       "POST /finance/cashier-activities",
+       "POST /finance/cashier/balance-adjustment",
+       "POST /finance/cashier/close",
+       "POST /finance/cashier/open",
+       "DELETE /finance/finance-banks/:id",
+       "GET /finance/finance-code-options",
+       "POST /finance/finance-code-options",
+       "GET /finance/finance-code-options/:id",
+       "PATCH /finance/finance-code-options/:id",
+       "PATCH /finance/finance-document-payments/:id/payment-method",
+       "POST /finance/finance-documents/payment-voucher",
+       "POST /finance/finance-documents/receipt",
+       "POST /finance/finance-journals/post-account",
+       "POST /finance/member-account-initial-requests/:id/approve",
+       "POST /finance/member-account-initial-requests/juristic",
+       "POST /finance/member-accounts/request-close",
+       "POST /finance/pos/counter-service-requests/payment-approve",
+       "POST /finance/pos/counter-service-requests/receive-approve",
+       "POST /finance/pos/deposit",
+       "POST /finance/pos/withdraw"
+      ]
+     },
+     {
+      "modules": [
+       "proxy",
+       "hrm employees"
+      ],
+      "found": "`EmployeeHRMGetInfoRequest` 57 จุด ส่วนใหญ่ใช้หาผู้ทำรายการ 1 ครั้งต่อคำขอ มี 2 จุดที่เรียกใน loop (`counter-activities/counter-activities-list.svc.go:82`, `member-stock-transactions/member-stock-transactions-list.svc.go:154`)",
+      "how": "TTL สั้น 1–5 นาที และเปลี่ยน 2 list นั้นไปใช้ batch `EmployeeGetIDsInfosRequest`",
+      "upstream": [
+       "GET /internal/hrm/employees/:id"
+      ],
+      "hot": [
+       {
+        "eps": [
+         "GET /finance/counter-activities",
+         "GET /finance/me/member-stock-transactions",
+         "GET /finance/member-stock-transactions"
+        ],
+        "note": "หาพนักงานต่อแถว"
+       }
+      ],
+      "endpoints": [
+       "POST /admin/finance/counters/:id/close",
+       "GET /finance/cash-transfer-requests/:id",
+       "POST /finance/cashier-activities",
+       "GET /finance/cashier-activities/:id",
+       "GET /finance/cashier/:date/cash-and-cheque-summary/pdf",
+       "GET /finance/cashier/:date/report-cash-petty-summary",
+       "GET /finance/cashier/balance",
+       "POST /finance/cashier/close",
+       "GET /finance/cashier/info",
+       "POST /finance/cashier/open",
+       "GET /finance/counter-activities",
+       "GET /finance/counter-activities/:id",
+       "GET /finance/counter-activities/:id/report-cash-petty-summary",
+       "GET /finance/counter-service-requests/:id",
+       "POST /finance/counter-service-requests/payment",
+       "POST /finance/counter-service-requests/receive",
+       "GET /finance/counters/:id",
+       "POST /finance/counters/:id/close",
+       "POST /finance/counters/:id/open",
+       "GET /finance/finance-documents/:id",
+       "GET /finance/me/finance-documents/:id",
+       "GET /finance/me/member-accounts/:id",
+       "GET /finance/me/member-stock-transactions",
+       "GET /finance/member-account-books/member-account/:member_account_id",
+       "GET /finance/member-account-books/member-account/:member_account_id/history/:audit_id",
+       "GET /finance/member-account-direct-debits/:id",
+       "POST /finance/member-account-initial-requests/:id/approve",
+       "GET /finance/member-accounts/:id",
+       "GET /finance/member-stock-books/member/:member_id",
+       "GET /finance/member-stock-books/member/:member_id/history/:audit_id",
+       "GET /finance/member-stock-requests/:id/history/:audit_id",
+       "GET /finance/member-stock-transactions",
+       "GET /finance/reports/counter-payment-receive/:id",
+       "GET /finance/reports/vault-open-close-record/pdf",
+       "PATCH /finance/statement-matchings/:id/status",
+       "POST /finance/statement-matchings/bulk-pending-review",
+       "POST /finance/statement-matchings/matching",
+       "GET /finance/vault-assets",
+       "POST /finance/vault-assets",
+       "GET /finance/vault-cash-transactions",
+       "GET /finance/vault-cash-transactions/:id",
+       "GET /finance/vault-item-transactions/:id",
+       "GET /finance/vault-items",
+       "GET /finance/vault-transactions",
+       "GET /finance/vaults",
+       "GET /finance/vaults/:id",
+       "GET /finance/vaults/:id/cash-balance",
+       "GET /internal/finance/counter-service-requests/:id",
+       "POST /internal/finance/counter-service-requests/loan-disbursement",
+       "POST /internal/finance/counter-service-requests/payment",
+       "POST /internal/finance/counter-service-requests/receive",
+       "GET /internal/finance/finance-documents/:id"
+      ]
+     },
+     {
+      "modules": [
+       "proxy",
+       "system-config"
+      ],
+      "found": "`SystemConfigInfo` ถูกเรียกตอนสร้าง PDF 6 จุด เช่น หนังสือรับรองหักภาษีและใบแจ้งหนี้",
+      "how": "TTL 5–15 นาที",
+      "upstream": [
+       "GET /internal/member/system/system-config"
+      ],
+      "endpoints": [
+       "GET /finance/pos/interest-tax/pdf",
+       "GET /finance/reports/account-transaction-summary/pdf",
+       "GET /finance/reports/interest-tax/pdf",
+       "POST /finance/tax-certificates"
+      ]
+     },
+     {
+      "modules": [
+       "finance-banks",
+       "accounts",
+       "finance-configs",
+       "account-interest-payout-method",
+       "vault-asset-types",
+       "member-account-closure-reasons"
+      ],
+      "found": "config ของ finance เอง `accounts` ถูกเรียก 72 จุด (11 ใน loop) และ `finance-banks` 48 จุด (6 ใน loop)",
+      "how": "ลบ key เมื่อเขียน `accounts` มีอัตราดอกเบี้ย โบนัส และค่าปรับติดมาด้วย ห้ามใช้ cache ใน job คำนวณดอกเบี้ยและปันผล ให้อ่าน DB ตรง\n`finance-banks` ให้ cache เฉพาะข้อมูลบัญชี ไม่รวมยอดคงเหลือ",
+      "hot": [
+       {
+        "eps": [
+         "GET /finance/account-project-periods/:id/accounts",
+         "POST /finance/accounts",
+         "PATCH /finance/accounts/:account_id",
+         "POST /finance/billing-overpayment-resolutions",
+         "GET /finance/finance-documents/:id",
+         "GET /finance/me/finance-documents/:id",
+         "GET /finance/member-account-direct-debits/:id",
+         "GET /finance/member-account-initial-requests",
+         "POST /finance/pos/counter-service-requests/payment-approve",
+         "GET /internal/finance/finance-documents/:id",
+         "GET /internal/finance/member-accounts/:member_id"
+        ],
+        "note": "หาบัญชีธนาคารหรือประเภทบัญชีต่อรายการ"
+       }
+      ],
+      "endpoints": [
+       "POST /admin/finance/pos/interest-payout",
+       "GET /finance/account-project-periods/:id/accounts",
+       "GET /finance/accounts",
+       "POST /finance/accounts",
+       "GET /finance/accounts/:account_id",
+       "PATCH /finance/accounts/:account_id",
+       "POST /finance/accounts/check-initial-condition",
+       "POST /finance/billing-externals/:id/refund",
+       "POST /finance/billing-overpayment-resolutions",
+       "GET /finance/billings/:id/overpayment",
+       "POST /finance/calculate-account-interest",
+       "GET /finance/cashier-activities/:id",
+       "GET /finance/cashier-activities/:id/counter-transactions",
+       "GET /finance/cashier/:date/cash-and-cheque-summary/pdf",
+       "GET /finance/counter-service-requests/:id",
+       "GET /finance/finance-banks",
+       "GET /finance/finance-banks/:id",
+       "GET /finance/finance-banks/summary",
+       "GET /finance/finance-code-options/:id",
+       "GET /finance/finance-configs/account-book",
+       "GET /finance/finance-configs/account-interest-payout",
+       "GET /finance/finance-configs/cash-rounding",
+       "GET /finance/finance-configs/stock-book",
+       "GET /finance/finance-document-payments",
+       "GET /finance/finance-document-payments/:id",
+       "PATCH /finance/finance-document-payments/:id/payment-method",
+       "GET /finance/finance-document-payments/cheque/pdf",
+       "GET /finance/finance-document-payments/export",
+       "GET /finance/finance-document-payments/transfer/pdf",
+       "GET /finance/finance-document-payments/voucher-transfer-external",
+       "GET /finance/finance-document-payments/voucher-transfer-external/export",
+       "GET /finance/finance-documents/:id",
+       "POST /finance/finance-documents/:id/cancel",
+       "POST /finance/finance-documents/payment-voucher",
+       "GET /finance/finance-journals/:id/items",
+       "POST /finance/finance-journals/post-account",
+       "GET /finance/me/finance-documents/:id",
+       "GET /finance/me/member-accounts",
+       "GET /finance/me/member-accounts/:id",
+       "POST /finance/me/member-accounts/:id/statement-request",
+       "GET /finance/member-account-books/member-account/:member_account_id",
+       "POST /finance/member-account-books/print",
+       "GET /finance/member-account-closure-reasons",
+       "GET /finance/member-account-closure-reasons/:id",
+       "POST /finance/member-account-direct-debits",
+       "GET /finance/member-account-direct-debits/:id",
+       "GET /finance/member-account-initial-requests",
+       "GET /finance/member-account-initial-requests/:id",
+       "POST /finance/member-account-initial-requests/:id/approve",
+       "POST /finance/member-account-initial-requests/juristic",
+       "GET /finance/member-accounts",
+       "GET /finance/member-accounts/:id",
+       "GET /finance/member-accounts/:id/close-condition",
+       "PATCH /finance/member-accounts/:id/interest",
+       "POST /finance/member-accounts/close-by-order",
+       "GET /finance/member-accounts/condition-logs/force-close",
+       "POST /finance/member-accounts/request-close",
+       "POST /finance/member-accounts/service-request-close",
+       "POST /finance/member-stock-books/print",
+       "POST /finance/member-stock-books/print-new-book",
+       "GET /finance/member-stock-requests/:id",
+       "POST /finance/pos/counter-service-requests/payment-approve",
+       "POST /finance/pos/counter-service-requests/receive-approve",
+       "POST /finance/pos/deposit",
+       "POST /finance/pos/deposit/check-condition",
+       "GET /finance/pos/interest-payout/pending-payout",
+       "GET /finance/pos/interest-payout/pending-payout/details",
+       "POST /finance/pos/withdraw",
+       "POST /finance/pos/withdraw/check-condition",
+       "GET /finance/reports/account-daily-deposit-withdraw/export",
+       "GET /finance/reports/account-interest-payout-fixed-deposit",
+       "GET /finance/reports/account-interest-payout-fixed-deposit/export",
+       "GET /finance/reports/account-interest-payout-fixed-deposit/pdf",
+       "GET /finance/reports/account-interest-payout-method",
+       "GET /finance/reports/account-interest-payout-method/export",
+       "GET /finance/reports/account-next-interest-payout",
+       "GET /finance/reports/account-top-deposit/export",
+       "GET /finance/reports/account-transaction-summary/account/:account_id",
+       "GET /finance/reports/estimate-interest-payout",
+       "GET /finance/reports/estimate-interest-payout/pdf",
+       "GET /finance/reports/finance-bank-balance/bank/:bank_id",
+       "GET /finance/reports/finance-bank-balance/pdf",
+       "GET /finance/reports/vault-open-close-record/pdf",
+       "GET /finance/statement-matchings/:id",
+       "POST /finance/statement-matchings/check-delete-condition",
+       "GET /finance/statement-matchings/completed/pdf",
+       "POST /finance/statement-matchings/matching",
+       "GET /finance/statement-matchings/pending-review/pdf",
+       "GET /finance/vault-asset-types",
+       "GET /finance/vault-asset-types/:id",
+       "GET /finance/vault-assets",
+       "POST /finance/vault-assets",
+       "GET /finance/vault-item-transactions",
+       "GET /finance/vault-item-transactions/:id",
+       "GET /finance/vaults/:id/items/:item_id",
+       "GET /internal/finance/counter-service-requests/:id",
+       "POST /internal/finance/counter-service-requests/loan-disbursement",
+       "GET /internal/finance/finance-banks",
+       "GET /internal/finance/finance-banks/:id",
+       "GET /internal/finance/finance-documents/:id",
+       "GET /internal/finance/member-accounts/:member_id"
+      ],
+      "invalidate": [
+       "PATCH /admin/finance/finance-configs/account-interest-payout",
+       "POST /finance/finance-banks",
+       "PATCH /finance/finance-banks/:id",
+       "DELETE /finance/finance-banks/:id",
+       "PATCH /finance/finance-banks/:id/toggle-enable",
+       "PATCH /finance/finance-configs/account-book",
+       "PATCH /finance/finance-configs/cash-rounding",
+       "PATCH /finance/finance-configs/stock-book",
+       "POST /finance/member-account-closure-reasons",
+       "PATCH /finance/member-account-closure-reasons/:id",
+       "DELETE /finance/member-account-closure-reasons/:id",
+       "PATCH /finance/member-account-closure-reasons/:id/toggle-enable",
+       "POST /finance/vault-asset-types",
+       "PATCH /finance/vault-asset-types/:id",
+       "DELETE /finance/vault-asset-types/:id",
+       "PATCH /finance/vault-asset-types/:id/toggle-enable"
+      ]
+     }
+    ]
+   },
+   {
+    "level": "skip",
+    "title": "ไม่ควร cache",
+    "rows": [
+     {
+      "modules": [
+       "member-accounts",
+       "member-account-transactions",
+       "member-stocks",
+       "member-stock-transactions",
+       "member-stock-dividend-year",
+       "billings",
+       "billing-periods",
+       "counter",
+       "cashier-activities",
+       "vaults",
+       "finance-journals",
+       "finance-documents",
+       "statement-matchings"
+      ],
+      "found": "ยอดเงินและธุรกรรม ถ้าข้อมูลค้างจะลงบัญชีผิด `billing-periods` ก็มียอดรวมที่เปลี่ยนตลอด"
+     },
+     {
+      "modules": [
+       "proxy: member info",
+       "proxy: lending"
+      ],
+      "found": "ข้อมูลสมาชิกและหนี้แบบ real-time"
+     },
+     {
+      "modules": [
+       "proxy: storage"
+      ],
+      "found": "presigned URL หมดอายุ และสถานะไฟล์เปลี่ยนได้"
+     },
+     {
+      "modules": [
+       "member-account-direct-debits",
+       "pos",
+       "statement-matchings",
+       "stock-monthly-conditions"
+      ],
+      "found": "มี map memo ภายในคำขอเดียวอยู่แล้ว (เช่น `pos/pos-withdraw.svc.go:397`) ไม่ต้องเปลี่ยนเป็น cache ข้ามคำขอ **โดยเฉพาะ job direct-debit** ที่อัปเดต state ใน memo ระหว่างทาง"
+     },
+     {
+      "modules": [
+       "jobs",
+       "idempotency"
+      ],
+      "found": "ใช้ Redis เป็น state อยู่แล้ว ไม่ใช่ cache"
+     },
+     {
+      "modules": [
+       "auth"
+      ],
+      "found": "ทำแค่ parse JWT ไม่มี I/O ให้ cache"
+     }
+    ]
+   }
+  ],
+  "cautions": [
+   {
+    "title": "วาง cache ที่ proxy ไม่ใช่ใน module",
+    "body": "cache ของ bank-branch อยู่ใน module จึงครอบแค่ caller ที่เรียกผ่าน module ส่วนอีก 23 จุดที่เรียก proxy ตรงไม่ได้ผล\nวางที่ `proxy` ที่เดียวแล้วทุก caller ได้ผลเหมือนกัน"
+   },
+   {
+    "title": "cache ที่มีอยู่ทำทั้งคำขอล้มเมื่อ Redis error",
+    "body": "`bank-branch/bank-branch-info.svc.go:26-42` คืน error ทันทีเมื่อ Redis get หรือ set ไม่ผ่าน แทนที่จะไปอ่านจาก proxy ต่อ\nRedis ต้องพร้อมตอน start (`internal/redis/redis.svc.go:29` panic) แต่ถ้าสะดุดระหว่างรัน คำขอจะล้มทั้งคำขอ cache layer ใหม่ควร log แล้วอ่านจากต้นทางต่อ"
+   },
+   {
+    "title": "แก้ N+1 ใน report export ก่อน",
+    "body": "export หลายตัวยิง DB 1 ครั้ง + HTTP 2 ครั้งต่อแถว ให้เปลี่ยนไปใช้ batch ที่มีอยู่แล้ว (`GetPrefixByIDs`, `GetAgencyByIDs`)\n`report/report-member-stock-request-decrease.svc.go:438` ทิ้ง error ของ `GetMemberByID` แล้วอ่าน `memberData.AgencyID` ต่อ ถ้าหาสมาชิกไม่เจอจะ panic"
+   },
+   {
+    "title": "finance ไม่รู้ว่า member แก้ข้อมูลเมื่อไร",
+    "body": "cache ข้อมูลจาก service อื่นทำได้แค่ TTL ถ้าต้องการให้เห็นทันที ให้ member ส่ง event ผ่าน Kafka แล้ว finance ลบ key ตาม event"
+   }
+  ]
+ }
+]
