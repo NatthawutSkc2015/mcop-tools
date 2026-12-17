@@ -5,7 +5,7 @@
   "commit": "4ac17d74",
   "date": "2026-12-17",
   "summary": "สิ่งที่ควร cache ส่วนใหญ่คือ master data ใน entity layer กับ token ของ Keycloak ส่วนข้อมูลสมาชิก ธุรกรรม และการเงินไม่ควร cache",
-  "note": "call sites นับเฉพาะนอก `app/modules/entities` และไม่รวม test · path อ้างจาก `app/modules/` ยกเว้นที่ขึ้นต้นด้วย `routes/` หรือ `internal/` · endpoint ทุกตัวต่อจาก `/api/{version}`",
+  "note": "call sites นับเฉพาะนอก `app/modules/entities` และไม่รวม test · path อ้างจาก `app/modules/` ยกเว้นที่ขึ้นต้นด้วย `routes/` หรือ `internal/`",
   "groups": [
    {
     "level": "p1",
@@ -21,134 +21,41 @@
       ],
       "found": "ถูกเรียก by-ID มากที่สุด (call sites 38 / 52 / 50 / 47) และหลายจุดเรียกใน loop จนเกิด N+1 เช่น `register/register-info.svc.go:708-752` ยิง 5 query ต่อผู้รับผลประโยชน์ 1 คน และ `member-beneficiary-persons/member-beneficiary-persons.list.svc.go:78-123` ยิง 5 query ต่อ 1 แถว",
       "how": "cache `GetXxxByID` กับ list ทั้งหมด ข้อมูลมีหน้า CRUD ให้แอดมินแก้ได้ จึงต้องลบ key เมื่อ create, update, delete, update-status และ update-sorting",
-      "endpoints": [
-       "GET /internal/member/:id",
-       "POST /internal/member/beneficiary/:id",
-       "GET /internal/member/info/beneficiaries/:id",
-       "GET /internal/member/info/beneficiaries/asset-type/:asset-type/asset-id/:asset-id",
-       "POST /internal/member/member-ids",
-       "GET /internal/member/system/agency",
-       "POST /internal/member/system/districts-ids",
-       "GET /internal/member/system/districts/:id",
-       "POST /internal/member/system/education-academies",
-       "GET /internal/member/system/education-academies/:id",
-       "POST /internal/member/system/provinces-ids",
-       "GET /internal/member/system/provinces/:id",
-       "POST /internal/member/system/sub-districts-ids",
-       "GET /internal/member/system/sub-districts/:id",
-       "GET /internal/member/system/system-config",
-       "GET /internal/member/system/zipcode/:id",
-       "POST /internal/member/system/zipcodes-ids",
-       "GET /member/:id",
-       "GET /member/info/address",
-       "GET /member/info/address/:id",
-       "PATCH /member/info/address/:id",
-       "GET /member/info/beneficiaries/:id",
-       "GET /member/info/beneficiaries/asset-type/:asset-type/asset-id/:asset-id",
-       "GET /member/info/beneficiary-asset/group/:group-id",
-       "GET /member/info/beneficiary-person",
-       "GET /member/info/beneficiary-person/:id",
-       "POST /member/info/board",
-       "GET /member/info/board/:id",
-       "PATCH /member/info/board/:id",
-       "GET /member/info/employments",
-       "GET /member/info/employments/:id",
-       "GET /member/info/member-educations",
-       "GET /member/info/member-educations/:id",
-       "GET /member/info/relate-person",
-       "GET /member/info/relate-person/:id",
-       "GET /member/internal/:id",
-       "GET /member/me/:id",
-       "GET /member/me/info/address",
-       "GET /member/me/info/beneficiary-person",
-       "GET /member/me/info/beneficiary-person/:id",
-       "GET /member/me/info/board/:id",
-       "GET /member/me/info/education",
-       "GET /member/me/info/education/:id",
-       "GET /member/me/info/relate-person",
-       "GET /member/me/info/relate-person/:id",
-       "POST /member/me/welfare-requests/accident-organ-loss",
-       "POST /member/me/welfare-requests/child-education",
-       "POST /member/me/welfare-requests/disaster",
-       "POST /member/me/welfare-requests/other",
-       "GET /member/register/:id",
-       "POST /member/register/member-classes/:member-classes",
-       "GET /member/system/agency",
-       "GET /member/system/agency/:id",
-       "GET /member/system/districts",
-       "GET /member/system/districts/:id",
-       "GET /member/system/education-academies",
-       "GET /member/system/education-academies/:id",
-       "GET /member/system/provinces",
-       "GET /member/system/provinces/:id",
-       "GET /member/system/sub-districts",
-       "GET /member/system/sub-districts/:id",
-       "GET /member/system/system-config",
-       "GET /member/system/zipcode",
-       "GET /member/system/zipcode/:id",
-       "POST /member/welfare-requests/accident-organ-loss",
-       "POST /member/welfare-requests/child-education",
-       "POST /member/welfare-requests/disaster",
-       "POST /member/welfare-requests/other",
-       "GET /public/member/register/:id",
-       "POST /public/member/register/member-classes/:member-class",
-       "GET /public/member/system/agency",
-       "GET /public/member/system/districts",
-       "GET /public/member/system/districts/:id",
-       "GET /public/member/system/education-academies",
-       "GET /public/member/system/education-academies/:id",
-       "GET /public/member/system/provinces",
-       "GET /public/member/system/provinces/:id",
-       "GET /public/member/system/sub-districts",
-       "GET /public/member/system/sub-districts/:id",
-       "GET /public/member/system/system-config",
-       "GET /public/member/system/zipcode",
-       "GET /public/member/system/zipcode/:id"
-      ],
-      "hot": [
+      "changes": [
        {
-        "eps": [
-         "GET /member/register/:id",
-         "GET /public/member/register/:id"
-        ],
-        "note": "N+1: 5 query ต่อผู้รับผลประโยชน์ 1 คน และต่อกรรมการ 1 คน (`register/register-info.svc.go:708-752`, `:937-1012`)"
+        "at": "modules.go:207",
+        "what": "ต่อ Redis เข้า entity layer: ส่ง `rd.Svc.DB()` (สร้างที่ `modules.go:194`) เข้า `entities.New` แล้วเก็บเป็น field ใน `entities.Service` (`entities/entities.svc.go:9`) วันนี้ entity layer ยังไม่มี cache เลย Redis ใช้แค่ idempotency, ThaID nonce และ standing-order lock · เพิ่ม helper `getOrLoad` ที่ทุกแถวใช้ร่วม: client เป็น nil (Redis ล่มตอน start) หรือ error ให้ข้ามไปอ่าน DB, ไม่ cache error เพื่อให้ caller ยังได้ `sql.ErrNoRows` ตัวเดิม (เช่น `register/register-info.svc.go:710`), ใส่ context timeout สั้นเพราะ `defaultRDConfig` (`internal/redis/redis.svc.go:19`) ไม่ได้ตั้ง timeout, key ของ list ใส่ version (`member:{module}:ver`) แล้ว `INCR` ตอนเขียนแทนการ SCAN ลบ"
        },
        {
-        "eps": [
-         "GET /member/register/:id/history/:audit_id"
-        ],
-        "note": "`register/register-audit-info.svc.go` มี lookup 60 จุดกระจายใน 32 loop"
+        "at": "entities/entities-province-setting.svc.go:61",
+        "what": "wrap `GetProvinceSettingByID` (35 call sites) และ `GetProvinceSettingByIDV2` (:75, 13 call sites) key `member:province:{id}` TTL 1 ชม. สองตัวอ่านตาราง `provinces` คนละ struct จึงมี 2 key ต่อ id ต้องลบทั้งคู่ · `GetProvinceSettingsByIDsV2` (:89) ให้ MGET ราย id แล้ว query เฉพาะตัวที่ miss · ลบ key ใน `UpdateProvinceSetting` (:121), `UpdateStatusProvinceSetting` (:131), `UpdateSortingProvinceSetting` (:141 ทุก id ใน request), `DeleteProvinceSettingByID` (:157) และ bump version list ใน `CreateProvinceSetting` (:19)"
        },
        {
-        "eps": [
-         "GET /member/info/beneficiary-person",
-         "GET /member/me/info/beneficiary-person"
-        ],
-        "note": "5 query ต่อ 1 แถว (`member-beneficiary-persons/member-beneficiary-persons.list.svc.go:78-123`)"
+        "at": "entities/entities-districts.svc.go:82",
+        "what": "wrap `GetDistrictByID` (41 call sites) key `member:district:{id}` · `GetDistrictsByIDs` (:96) ใช้ MGET · list `GetDistrictSettingList` (:37) cache เฉพาะตอนไม่มี `search` โดย key ตาม `province_id`/`is_enable`/`from`/`size` + version · ลบ key ใน `CreateDistrictSetting` (:17), `UpdateDistrictSetting` (:128), `UpdateStatusDistrictSetting` (:145), `UpdateSortingDistrictSetting` (:162), `DeleteDistrictSettingByID` (:184)"
+       },
+       {
+        "at": "entities/entities-sub-district-setting.svc.go:54",
+        "what": "wrap `GetSubDistrictByID` (43 call sites) key `member:subdistrict:{id}` · `GetSubDistrictsByIDs` (:67) ใช้ MGET · list `GetListSubDistrict` (:104) cache ตาม `district_id` เมื่อไม่มี search · ลบ key ใน `CreateSubDistrict` (:32), `UpdateSortingSubDistrict` (:133), `UpdateSubDistrict` (:150), `UpdateStatusSubDistrict` (:160), `DeleteSubDistrict` (:170)"
+       },
+       {
+        "at": "entities/entities-zipcode.svc.go:85",
+        "what": "wrap `GetZipcodeByID` (39 call sites) key `member:zipcode:{id}` · `GetZipcodesByIDs` (:99) ใช้ MGET · list `GetZipcodeList` (:55) cache ตาม `sub_district_id` เมื่อไม่มี search · ลบ key ใน `CreateZipcode` (:17), `UpdateSortingZipcode` (:160), `UpdateZipcode` (:182), `UpdateStatusZipcode` (:200), `DeleteZipcodeByID` (:218)"
+       },
+       {
+        "at": "register/register-info.svc.go:642",
+        "what": "แก้ N+1 ใน `InfoService`: loop ผู้รับผลประโยชน์ (:642) และกรรมการ (:894) เรียก by-ID ทีละคน 7 ตัว (prefix, gender, relationship, province, district, sub-district, zipcode) ให้รวม ID ก่อนแล้วเรียก `GetProvinceSettingsByIDsV2`, `GetDistrictsByIDs`, `GetSubDistrictsByIDs`, `GetZipcodesByIDs` ครั้งเดียว ตาม pattern `member-relate-persons/member-relate-persons-list.svc.go:122` · loop ที่อยู่ (:421-466) ก็ยิงทีละ id เช่นกัน"
+       },
+       {
+        "at": "register/register-audit-info.svc.go:637",
+        "what": "`PlaceOldData` (:637) และ `MappingInfoService` (:1608) มี by-ID lookup กระจายใน 32 loop จะเร็วขึ้นจาก cache ทันทีโดยไม่ต้องแก้โค้ด ถ้าจะแก้ N+1 ให้ทำแบบเดียวกับ register-info แต่เป็นงานใหญ่ ทำทีหลังได้"
+       },
+       {
+        "at": "member-beneficiary-persons/member-beneficiary-persons.list.svc.go:78",
+        "what": "loop ใน `ListService` ยิง by-ID ทีละ id (prefix :80, province :89, district :98, sub-district :106, zipcode :115, relationship :123, gender :132) ให้รวม ID แล้วเรียก batch getter ครั้งเดียวแบบ `member-relate-persons/member-relate-persons-list.svc.go:122`"
        }
       ],
-      "invalidate": [
-       "POST /member/system/districts",
-       "PATCH /member/system/districts/:id",
-       "DELETE /member/system/districts/:id",
-       "PATCH /member/system/districts/:id/status",
-       "PATCH /member/system/districts/sorting",
-       "POST /member/system/provinces",
-       "PATCH /member/system/provinces/:id",
-       "DELETE /member/system/provinces/:id",
-       "PATCH /member/system/provinces/:id/status",
-       "PATCH /member/system/provinces/sorting",
-       "POST /member/system/sub-districts",
-       "PATCH /member/system/sub-districts/:id",
-       "DELETE /member/system/sub-districts/:id",
-       "PATCH /member/system/sub-districts/:id/status",
-       "PATCH /member/system/sub-districts/sorting",
-       "POST /member/system/zipcode",
-       "PATCH /member/system/zipcode/:id",
-       "DELETE /member/system/zipcode/:id",
-       "PATCH /member/system/zipcode/:id/status",
-       "PATCH /member/system/zipcode/sorting"
-      ]
+      "impact": "เร็วขึ้น: หน้า register info (member และ public), register history, member info ที่แสดงที่อยู่ (address, beneficiary, board, relate-person, education, employment), dropdown ที่อยู่ และ internal by-IDs ที่ service อื่นเรียก รวม ~82 endpoint\nข้อมูลค้าง: ลบ key ทุก write จึงไม่ค้าง ถ้าหลุดสักจุดจะค้างไม่เกิน TTL 1 ชม. · Redis ล่มทั้งตอน start และระหว่างรัน ระบบกลับไปอ่าน DB ตามเดิม\nทีมอื่น: service อื่นไม่ต้องแก้ เพราะ response เหมือนเดิม\nทดสอบ: แก้ชื่อ/ปิด/จัดลำดับ/ลบ จังหวัดถึงรหัสไปรษณีย์ แล้วหน้า register info เห็นค่าใหม่ทันที, นับ query ต่อ request ก่อนและหลัง, ปิด Redis แล้วทุก endpoint ยังตอบได้"
      },
      {
       "modules": [
@@ -166,280 +73,101 @@
       ],
       "found": "เป็น lookup ที่ถูกเรียกซ้ำในหน้า info ของ register, member และ beneficiary ทุกตัวเปิดเป็น public route ที่ไม่ต้อง auth ใน `routes/public.go`",
       "how": "แบบเดียวกับข้อมูลที่อยู่ cache ยังช่วยกันไม่ให้ traffic จากภายนอกวิ่งตรงเข้า DB",
-      "endpoints": [
-       "GET /internal/member/:id",
-       "POST /internal/member/beneficiary/:id",
-       "POST /internal/member/employee-ids",
-       "GET /internal/member/employee/:id",
-       "GET /internal/member/info/beneficiaries/:id",
-       "GET /internal/member/info/beneficiaries/asset-type/:asset-type/asset-id/:asset-id",
-       "GET /internal/member/info/signatory",
-       "GET /internal/member/member-bank/account/:account_no",
-       "POST /internal/member/member-banks/member-ids",
-       "POST /internal/member/member-ids",
-       "GET /internal/member/system/bank-branches",
-       "GET /internal/member/system/bank-branches/:id",
-       "POST /internal/member/system/bank-branches/bank-ids",
-       "GET /internal/member/system/bank/:name",
-       "GET /internal/member/system/banks",
-       "GET /internal/member/system/banks/:id",
-       "POST /internal/member/system/banks/bank-ids",
-       "GET /internal/member/system/education-academies/:id",
-       "POST /internal/member/system/education-academies/list-by-ids",
-       "POST /internal/member/system/education-academy-ids",
-       "POST /internal/member/system/education-degrees-ids",
-       "GET /internal/member/system/education-degrees/:id",
-       "POST /internal/member/system/education-degrees/list-by-ids",
-       "POST /internal/member/system/education-programs-ids",
-       "GET /internal/member/system/education-programs/:id",
-       "POST /internal/member/system/education-programs/list-by-ids",
-       "GET /internal/member/system/genders/:id",
-       "POST /internal/member/system/genders/gender-ids",
-       "POST /internal/member/system/genders/list-by-ids",
-       "POST /internal/member/system/job-positions/positions-ids",
-       "GET /internal/member/system/prefix",
-       "GET /internal/member/system/prefix/:id",
-       "POST /internal/member/system/prefix/list-by-ids",
-       "POST /internal/member/system/relationships/relationships-ids",
-       "GET /member",
-       "GET /member/:id",
-       "POST /member/admin/register/:id/approve",
-       "GET /member/employee/:id",
-       "GET /member/employee/list",
-       "GET /member/employee/me",
-       "GET /member/info/banks/:id",
-       "GET /member/info/beneficiaries",
-       "GET /member/info/beneficiaries/:id",
-       "GET /member/info/beneficiaries/asset-type/:asset-type/asset-id/:asset-id",
-       "GET /member/info/beneficiary-asset/group/:group-id",
-       "GET /member/info/beneficiary-person",
-       "GET /member/info/beneficiary-person/:id",
-       "POST /member/info/board",
-       "GET /member/info/board/:id",
-       "PATCH /member/info/board/:id",
-       "GET /member/info/member-edit-request",
-       "GET /member/info/member-edit-request/:id",
-       "GET /member/info/member-edit-request/member",
-       "GET /member/info/member-educations",
-       "POST /member/info/member-educations",
-       "GET /member/info/member-educations/:id",
-       "PATCH /member/info/member-educations/:id",
-       "GET /member/info/relate-person",
-       "GET /member/info/relate-person/:id",
-       "GET /member/info/signatory",
-       "PATCH /member/info/signatory",
-       "GET /member/info/signatory/detail",
-       "GET /member/internal/:id",
-       "GET /member/me/:id",
-       "GET /member/me/info/banks/:id",
-       "GET /member/me/info/beneficiaries",
-       "GET /member/me/info/beneficiaries/:id",
-       "GET /member/me/info/beneficiary-person",
-       "GET /member/me/info/beneficiary-person/:id",
-       "GET /member/me/info/board/:id",
-       "GET /member/me/info/education",
-       "GET /member/me/info/education/:id",
-       "GET /member/me/info/member-edit-request/:id",
-       "GET /member/me/info/member-edit-request/member",
-       "GET /member/me/info/relate-person",
-       "GET /member/me/info/relate-person/:id",
-       "GET /member/me/info/signatory",
-       "GET /member/me/info/signatory/detail",
-       "GET /member/me/welfare-requests",
-       "GET /member/me/welfare-requests/:id",
-       "DELETE /member/me/welfare-requests/:id",
-       "POST /member/me/welfare-requests/:id/cancel",
-       "POST /member/me/welfare-requests/child-education",
-       "POST /member/me/welfare-requests/family-death",
-       "POST /member/me/welfare-requests/member-death",
-       "GET /member/me/welfares/associate-member-death",
-       "GET /member/me/welfares/member-death",
-       "GET /member/register",
-       "GET /member/register-meetings/meetings/:id",
-       "GET /member/register/:id",
-       "PATCH /member/register/:id",
-       "POST /member/register/generate-member-no",
-       "POST /member/register/member-classes/:member-classes",
-       "GET /member/standing-orders",
-       "POST /member/standing-orders",
-       "GET /member/standing-orders/:id",
-       "PATCH /member/standing-orders/:id",
-       "GET /member/system/bank-branches",
-       "GET /member/system/bank-branches/:id",
-       "GET /member/system/bank-branches/internal",
-       "GET /member/system/banks",
-       "GET /member/system/banks/:id",
-       "GET /member/system/education-academies",
-       "GET /member/system/education-academies/:id",
-       "GET /member/system/education-degrees",
-       "GET /member/system/education-degrees/:id",
-       "GET /member/system/education-levels",
-       "GET /member/system/education-levels/:id",
-       "GET /member/system/education-programs",
-       "GET /member/system/education-programs/:id",
-       "GET /member/system/genders",
-       "GET /member/system/genders/:id",
-       "GET /member/system/job-position",
-       "GET /member/system/job-position/:id",
-       "GET /member/system/marital-statuses",
-       "GET /member/system/marital-statuses/:id",
-       "GET /member/system/prefix",
-       "GET /member/system/prefix/:id",
-       "GET /member/system/relationships",
-       "GET /member/system/relationships/:id",
-       "GET /member/welfare-requests",
-       "GET /member/welfare-requests/:id",
-       "GET /member/welfare-requests/approvals",
-       "POST /member/welfare-requests/child-education",
-       "POST /member/welfare-requests/family-death",
-       "POST /member/welfare-requests/member-death",
-       "GET /member/welfare-requests/reviewed",
-       "GET /public/member/register/:id",
-       "POST /public/member/register/member-classes/:member-class",
-       "GET /public/member/system/bank-branches",
-       "GET /public/member/system/banks",
-       "GET /public/member/system/education-academies",
-       "GET /public/member/system/education-academies/:id",
-       "GET /public/member/system/education-degrees",
-       "GET /public/member/system/education-degrees/:id",
-       "GET /public/member/system/education-levels",
-       "GET /public/member/system/education-levels/:id",
-       "GET /public/member/system/education-programs",
-       "GET /public/member/system/education-programs/:id",
-       "GET /public/member/system/genders",
-       "GET /public/member/system/job-position",
-       "GET /public/member/system/marital-statuses",
-       "GET /public/member/system/marital-statuses/:id",
-       "GET /public/member/system/prefix",
-       "GET /public/member/system/prefix/:id",
-       "GET /public/member/system/relationships",
-       "GET /public/member/system/relationships/:id"
-      ],
-      "hot": [
+      "changes": [
        {
-        "eps": [
-         "GET /member/register/:id",
-         "GET /public/member/register/:id"
-        ],
-        "note": "N+1: 5 query ต่อผู้รับผลประโยชน์ 1 คน และต่อกรรมการ 1 คน (`register/register-info.svc.go:708-752`, `:937-1012`)"
+        "at": "entities/entities-prefixes.svc.go:63",
+        "what": "wrap `GetPrefixesByIDV2` (50 call sites มากที่สุดในกลุ่ม) key `member:prefix:{id}` ด้วย helper เดียวกับแถวข้อมูลที่อยู่ · `GetPrefixesByIDsV2` (:91) ใช้ MGET · ลบ key ใน `UpdatePrefixSetting` (:145), `UpdateSortingPrefixesV2` (:167), `UpdateStatusPrefixSetting` (:188), `DeletePrefixSettingByID` (:210) และ bump version list ใน `CreatePrefixesV2` (:20)"
        },
        {
-        "eps": [
-         "GET /internal/member/system/banks/:id",
-         "GET /internal/member/system/bank-branches/:id",
-         "GET /internal/member/system/prefix/:id"
-        ],
-        "note": "finance เรียก endpoint เหล่านี้ใน loop (ดูรายงาน mcop-service-finance)"
+        "at": "entities/entities-genders.svc.go:78",
+        "what": "wrap `GetGenderByIDV2` (42 call sites), `GetGendersByIDsV2` (:92) และ `GetGenderByIDsV2` (:123) · module `genders` มีแค่ list/info/get-by-ids ไม่มี write path จึงไม่ต้องลบ key ใช้ TTL ยาว 24 ชม."
+       },
+       {
+        "at": "entities/entities-relationship-setting.svc.go:35",
+        "what": "wrap `GetRelationships` (15 call sites) และ `GetRelationshipsByIDs` (:48, 11 call sites) ลบ key ใน `DeleteRelationships` (:80), `UpdateSortingRelationships` (:114), `UpdateStatusRelationships` (:133), `UpdateRelationships` (:148) · marital-statuses ทำแบบเดียวกันที่ `GetMaritalStatusesByID` (`entities/entities-marital-statuses.svc.go:53`, 10 call sites) ลบ key ที่ :108, :125, :135, :145"
+       },
+       {
+        "at": "entities/entities-job-position.svc.go:88",
+        "what": "wrap `GetJobPositionByID` (23 call sites) และ `GetJobPositionByIDs` (:103) ลบ key ใน `UpdateJobPosition` (:137), `UpdateSortingJobPosition` (:156), `UpdateStatusJobPosition` (:178), `DeleteJobPosition` (:195)"
+       },
+       {
+        "at": "entities/entities-banks.ent.svc.go:39",
+        "what": "wrap `GetBanksByID` (13 call sites), `GetBanksByIDs` (:213) และ `GetBanksByName` (:200 ใช้โดย internal `/system/bank/:name`) ลบ key ใน `DeleteBanks` (:117), `UpdateBanks` (:129), `UpdateStatusBanks` (:148), `UpdateSortingBanks` (:163) · bank-branches wrap `GetBankBranchesByID` (`entities/entities-bank-branch-setting.svc.go:36`, 10 call sites) และ `GetBankBranchesByBankIDs` (:218) ลบ key ที่ :102, :120, :135, :148 · list internal ของ branch join กับ bank (:73) จึงต้อง bump version ของ branch ตอนแก้ bank ด้วย"
+       },
+       {
+        "at": "entities/entities-education-programs.svc.go:51",
+        "what": "wrap by-ID ของ education 4 ตาราง: `GetEduProgramSettingByID` (24 call sites), `GetEduDegreesByID` (`entities/entities-education-degrees.svc.go:78`), `GetEduLevelSettingByID` (`entities/entities-education-levels.svc.go:87`), `GetEduAcademySettingByID` (`entities/entities-edu-academy-setting.svc.go:73`) ลบ key ใน Update/UpdateStatus/UpdateSorting/Delete ของแต่ละไฟล์ (programs :123, :178, :201, :218) · academies และ programs ถูกสร้าง inline ใน transaction ที่ `member-educations/member-educations-resolve.svc.go:50, :95` และ `routes/internal.go:77, :81` by-ID ไม่กระทบเพราะเป็น id ใหม่ แต่ถ้า cache list ต้อง bump version หลัง commit"
+       },
+       {
+        "at": "register/register-info.svc.go:642",
+        "what": "แก้ N+1 พร้อมแถวข้อมูลที่อยู่: loop ผู้รับผลประโยชน์ (prefix :682, gender :697, relationship :708) และกรรมการ (position :937, gender :949, prefix :961) ให้ใช้ `GetPrefixesByIDsV2`, `GetGendersByIDsV2`, `GetRelationshipsByIDs`, `GetJobPositionByIDs` · loop ธนาคาร (:264) เปลี่ยนเป็น `GetBanksByIDs` · `member-beneficiary-persons/member-beneficiary-persons.list.svc.go:80, :123, :132` แก้แบบเดียวกัน"
+       },
+       {
+        "at": "routes/public.go:21",
+        "what": "list ของ lookup ทั้ง 11 ตัวเปิด public ไม่ต้อง auth และไม่มี rate limit (`routes/public.go:21-45`, 18 route) ให้ cache ผล list เฉพาะตอนไม่มี `search` โดย key ประกอบด้วย filter + `from`/`size` + version ถ้ามี search ให้อ่าน DB ตรง ไม่อย่างนั้นคนภายนอกสร้าง key ได้ไม่จำกัด"
        }
       ],
-      "invalidate": [
-       "POST /internal/member/system/education-degrees",
-       "POST /member/system/bank-branches",
-       "PATCH /member/system/bank-branches/:id",
-       "DELETE /member/system/bank-branches/:id",
-       "PATCH /member/system/bank-branches/:id/status",
-       "PATCH /member/system/bank-branches/sorting",
-       "POST /member/system/banks",
-       "PATCH /member/system/banks/:id",
-       "DELETE /member/system/banks/:id",
-       "PATCH /member/system/banks/:id/status",
-       "PATCH /member/system/banks/sorting",
-       "POST /member/system/education-academies",
-       "PATCH /member/system/education-academies/:id",
-       "DELETE /member/system/education-academies/:id",
-       "PATCH /member/system/education-academies/:id/status",
-       "PATCH /member/system/education-academies/sorting",
-       "POST /member/system/education-degrees",
-       "PATCH /member/system/education-degrees/:id",
-       "DELETE /member/system/education-degrees/:id",
-       "PATCH /member/system/education-degrees/:id/status",
-       "PATCH /member/system/education-degrees/sorting",
-       "POST /member/system/education-levels",
-       "PATCH /member/system/education-levels/:id",
-       "DELETE /member/system/education-levels/:id",
-       "PATCH /member/system/education-levels/:id/status",
-       "PATCH /member/system/education-levels/sorting",
-       "POST /member/system/education-programs",
-       "PATCH /member/system/education-programs/:id",
-       "DELETE /member/system/education-programs/:id",
-       "PATCH /member/system/education-programs/:id/status",
-       "PATCH /member/system/education-programs/sorting",
-       "POST /member/system/job-position",
-       "PATCH /member/system/job-position/:id",
-       "DELETE /member/system/job-position/:id",
-       "PATCH /member/system/job-position/:id/status",
-       "PATCH /member/system/job-position/sorting",
-       "POST /member/system/marital-statuses",
-       "PATCH /member/system/marital-statuses/:id",
-       "DELETE /member/system/marital-statuses/:id",
-       "PATCH /member/system/marital-statuses/:id/status",
-       "PATCH /member/system/marital-statuses/sorting",
-       "POST /member/system/prefix",
-       "PATCH /member/system/prefix/:id",
-       "DELETE /member/system/prefix/:id",
-       "PATCH /member/system/prefix/:id/status",
-       "PATCH /member/system/prefix/sorting",
-       "POST /member/system/relationships",
-       "PATCH /member/system/relationships/:id",
-       "DELETE /member/system/relationships/:id",
-       "PATCH /member/system/relationships/:id/status",
-       "PATCH /member/system/relationships/sorting"
-      ]
+      "impact": "เร็วขึ้น: หน้า info ของ register, member (beneficiary, board, signatory, education, bank, edit-request), welfare-request, standing-order, dropdown public 18 route และ internal by-IDs ที่ service อื่นเรียก รวม ~147 endpoint\nข้อมูลค้าง: ลบ key ทุก write จึงไม่ค้าง ยกเว้น genders ที่ใช้ TTL อย่างเดียวเพราะไม่มีหน้าแก้ · Redis ล่มกลับไปอ่าน DB\nทีมอื่น: service อื่นไม่ต้องแก้\nทดสอบ: แก้/ปิด/ลบ prefix, bank, education แล้วหน้า register info เห็นค่าใหม่, สร้าง education ผ่าน member-educations แล้ว dropdown เห็นรายการใหม่, ยิง public list ที่มี search แล้วต้องไม่เกิด key ใหม่ใน Redis"
      },
      {
       "modules": [
        "system-config"
       ],
-      "found": "มีแถวเดียว แต่ถูกอ่านทั้งจาก public (`routes/public.go:34`) และ internal (`routes/internal.go:57`) ที่ service อื่นเรียกเข้ามา",
+      "found": "มีแถวเดียว แต่ถูกอ่านทั้งจาก public (`routes/public.go:41`) และ internal (`routes/internal.go:57`) ที่ service อื่นเรียกเข้ามา",
       "how": "cache ทั้งแถว แล้วลบ key ใน `UpdateSystemConfig`",
-      "endpoints": [
-       "GET /internal/member/system/system-config",
-       "GET /member/system/system-config",
-       "GET /public/member/system/system-config"
-      ],
-      "hot": [
+      "changes": [
        {
-        "eps": [
-         "GET /internal/member/system/system-config"
-        ],
-        "note": "finance เรียกทุกครั้งที่สร้าง PDF"
+        "at": "entities/entities-system-config.svc.go:57",
+        "what": "wrap `GetSystemConfig` ด้วย key เดียว `member:system-config` TTL 1 ชม. (helper เดียวกับแถวข้อมูลที่อยู่) ครอบคลุม info (`system-config/system-config-info.svc.go:61`), public (`system-config/system-config-info-public.svc.go:36`) และ internal (`system-config/system-config-info-internal.svc.go:34`) · ตัว update (`system-config/system-config-update.svc.go:47`) ให้อ่าน DB ตรงผ่านฟังก์ชันที่ไม่ผ่าน cache"
+       },
+       {
+        "at": "entities/entities-system-config.svc.go:73",
+        "what": "ลบ key หลัง `UpdateSystemConfig` สำเร็จ และหลัง `CreateSystemConfig` (:16) ซึ่งถูกเรียกตอนอ่านครั้งแรกแล้วไม่มีแถว (`system-config/system-config-info-internal.svc.go:70`, `system-config/system-config-info.svc.go:106`)"
+       },
+       {
+        "at": "system-config/system-config-info-internal.svc.go:30",
+        "what": "`InfoSvcInternal` ที่ finance เรียกตอนสร้าง PDF ทำ 5 query (config 1 + ที่อยู่ 4) แล้วยิง `StorageGetURL` 3 ครั้ง (logo XL, logo SM, default profile) เมื่อ cache config และที่อยู่แล้วจะเหลือแค่ HTTP ไป storage · ห้าม cache response ทั้งก้อน เพราะ URL เป็น presigned ที่หมดอายุ (`proxy/proxy-storage-get-url.svc.go:24`)"
+       },
+       {
+        "at": "proxy/proxy-storage-get-url.svc.go:55",
+        "what": "(ทางเลือก) ถ้าจะตัด HTTP ไป storage ด้วย ให้ `StorageGetURL` คืน `ExpiresAt` ด้วย (ตอนนี้ทิ้งไป) แล้ว cache URL ด้วย TTL ต่ำกว่า `expires_at` สัก 1 นาที ฟังก์ชันนี้ใช้หลาย module จึงควรทำแยกทีหลัง"
        }
       ],
-      "invalidate": [
-       "PATCH /member/system/system-config/:id"
-      ]
+      "impact": "เร็วขึ้น: `GET /internal/member/system/system-config` ที่ finance เรียกทุกครั้งที่สร้าง PDF รวมหน้า public และ admin (3 endpoint) query DB จาก 5 เหลือ 0 เมื่อ cache ที่อยู่ด้วย แต่ยังยิง storage 3 ครั้ง\nข้อมูลค้าง: ลบ key ตอน update จึงเห็นค่าใหม่ทันที ถ้าเลือก in-memory แทน Redis หลาย pod จะค้างได้นานเท่า TTL\nทีมอื่น: finance ไม่ต้องแก้\nทดสอบ: แก้ชื่อ/ที่อยู่/โลโก้แล้ว PDF ของ finance ใช้ค่าใหม่ทันที, DB ที่ไม่มีแถว config ยังสร้างค่า default ได้"
      },
      {
       "modules": [
        "keycloak-admin"
       ],
-      "found": "`doJSON` ขอ token ใหม่ทุกครั้งที่เรียก admin API (`keycloak-admin/keycloak-admin-client.go:74`) มี 32 จุดที่เรียกใช้ ทำให้ 1 operation ต้องยิง HTTP 2 ครั้ง ยิ่ง bulk-approve ก็ยิ่งยิงหลายรอบ",
+      "found": "`doJSON` ขอ token ใหม่ทุกครั้งที่เรียก admin API (`keycloak-admin/keycloak-admin-client.go:74`) มี 27 จุดที่เรียกใช้ ทำให้ 1 operation ต้องยิง HTTP 2 ครั้ง ยิ่ง bulk-approve ก็ยิ่งยิงหลายรอบ",
       "how": "เก็บ token ไว้ใน memory (`sync.Mutex` + token + เวลาหมดอายุ) และขอใหม่เมื่อเหลือ `expires_in − 30s` ไม่ต้องใช้ Redis",
-      "endpoints": [
-       "POST /member/admin/register/:id/approve",
-       "POST /member/auth/create-password",
-       "POST /member/auth/reset-password",
-       "POST /member/employee/create",
-       "POST /member/keycloak-admin/disable-users",
-       "POST /member/keycloak-admin/groups",
-       "POST /member/keycloak-admin/outsiders",
-       "PATCH /member/keycloak-admin/reset-password",
-       "POST /member/keycloak-admin/reset-password-outsider",
-       "POST /member/keycloak-admin/roles",
-       "POST /member/keycloak-admin/setup/group-config",
-       "POST /member/otp/forgot-password",
-       "POST /member/register-meetings/:id/review",
-       "POST /member/register/bulk-approve"
-      ],
-      "hot": [
+      "changes": [
        {
-        "eps": [
-         "POST /member/register-meetings/:id/review",
-         "POST /member/register/bulk-approve"
-        ],
-        "note": "สร้าง user ใน Keycloak หลายคนในคำขอเดียว ทุกคำสั่งขอ token ใหม่"
+        "at": "keycloak-admin/keycloak-admin.mod.go:76",
+        "what": "เพิ่ม `mu sync.Mutex`, `token string`, `expiresAt time.Time` ใน `Client` · instance สร้างครั้งเดียวที่ `keycloak-admin/keycloak-admin.mod.go:52` และใช้ร่วมทุก request จึงเก็บใน memory ได้เลย ไม่ต้องใช้ Redis"
+       },
+       {
+        "at": "keycloak-admin/keycloak-admin-client.go:15",
+        "what": "เพิ่ม field `ExpiresIn int` (tag `expires_in`) ใน `tokenResponse` ตอนนี้อ่านแค่ `access_token`"
+       },
+       {
+        "at": "keycloak-admin/keycloak-admin-client.go:19",
+        "what": "`token()` คืน token เดิมถ้ายังไม่ถึง `expiresAt − 30s` ไม่งั้นขอใหม่แล้วเก็บ · ถือ mutex ระหว่างขอ เพื่อให้ request ที่เข้ามาพร้อมกันขอ token แค่ครั้งเดียว"
+       },
+       {
+        "at": "keycloak-admin/keycloak-admin-client.go:74",
+        "what": "ใน `doJSON` (:65) ถ้าได้ 401 ให้ล้าง token แล้วลองใหม่ 1 ครั้ง (token ถูก revoke หรือ secret ถูกเปลี่ยน) ต้องสร้าง body reader ใหม่จาก `payload` เพราะ reader เดิมถูกอ่านไปแล้ว · `doJSON` ถูกเรียก 27 จุดใน 7 ไฟล์ แก้ที่นี่ที่เดียวพอ"
+       },
+       {
+        "at": "keycloak-admin/keycloak-admin-users.go:262",
+        "what": "(ทางเลือก) `CreateUserAndAssign` เรียก `FindGroupIDBySearch` (:196) ทุก group ของทุก user ใน bulk-approve ให้จำ group name → id ใน memory TTL 10–30 นาที ถ้า `AddUserToGroup` ได้ 404 (group ถูกสร้างใหม่ใน Keycloak) ให้ล้างแล้วค้นใหม่"
+       },
+       {
+        "at": "keycloak-admin/keycloak-global-login.svc.go:34",
+        "what": "ห้าม cache token ของผู้ใช้: global login, `keycloak-admin/keycloak-admin-verify-password.svc.go:25` และ `auth/auth-refresh.svc.go:30` เป็น grant ต่อผู้ใช้ cache ได้เฉพาะ service-account token ใน `token()`"
        }
-      ]
+      ],
+      "impact": "เร็วขึ้น: ทุก flow ที่เรียก Keycloak admin API ลด HTTP ลงราวครึ่งหนึ่ง (14 endpoint: approve/bulk-approve, register-meeting review, สร้าง employee, create/reset password, OTP forgot-password และ keycloak-admin) ผู้ใช้ใหม่ 1 คนใช้ admin call 7–8 ครั้ง จาก ~15 HTTP เหลือ ~8\nเสี่ยง: เก็บใน memory ต่อ pod แต่ละ pod ขอ token เอง จึงไม่มีปัญหาข้อมูลไม่ตรงกันข้าม pod · ความเสี่ยงคือ token ถูก revoke ก่อนหมดอายุ ซึ่งแก้ด้วย retry ตอน 401\nทีมอื่น: ไม่มี service หรือทีมอื่นต้องแก้\nทดสอบ: bulk-approve หลายคนแล้วนับ request ไป `/protocol/openid-connect/token`, ยิงพร้อมกันหลาย request ต้องขอ token ครั้งเดียว, รอเกิน `expires_in` แล้วต้องได้ token ใหม่"
      }
     ]
    },
@@ -455,16 +183,25 @@
       ],
       "found": "`ListPositionsByIDs` และ `ListDivisionsByIDs` (`welfare/welfare-position-helper.go:85, 164`) ข้ามไปเรียก HRM service ทุกครั้ง",
       "how": "ข้อมูลเปลี่ยนน้อย ใช้ TTL 5–15 นาทีได้",
-      "endpoints": [
-       "GET /member/welfare-requests/approvals",
-       "GET /member/welfares/accident-organ-loss",
-       "GET /member/welfares/associate-member-death",
-       "GET /member/welfares/child-education",
-       "GET /member/welfares/disaster",
-       "GET /member/welfares/family-death",
-       "GET /member/welfares/member-death",
-       "GET /member/welfares/other"
-      ]
+      "changes": [
+       {
+        "at": "hrm/hrm-position.go:141",
+        "what": "เพิ่ม method แบบ cache คู่กับ `ListPositionsByIDs` (เช่น `ListPositionsByIDsCached`) เก็บราย id ใน memory TTL 10 นาที แล้วยิง HRM เฉพาะ id ที่ miss · คง method เดิมไว้ให้ path ที่ตรวจสิทธิ์และ validate"
+       },
+       {
+        "at": "hrm/hrm-division.go:46",
+        "what": "ทำแบบเดียวกันกับ `ListDivisionsByIDs` · เก็บ cache ใน `hrm.Client` (`hrm/hrm-employee.go:111`) ซึ่งสร้างครั้งเดียวที่ `modules.go:212` และใช้ร่วมกับ welfare, standing-order, member-edit-request, auth · HRM ไม่มี event แจ้งเมื่อแก้ จึงใช้ TTL อย่างเดียว"
+       },
+       {
+        "at": "welfare/welfare-setting-helper.go:143",
+        "what": "`settingApprovalStepResponses` ใช้ชื่อเพื่อแสดงผลอย่างเดียว ให้เปลี่ยน :154 (`fetchHRMPositionsByIDs`) และ :162 (`fetchHRMDivisionNames`) ไปใช้ helper แบบ cache ที่เพิ่มคู่กับ `welfare/welfare-position-helper.go:163` และ :96 · ถูกเรียกจาก `welfare/welfare-setting-info.svc.go:48` และ `welfare/welfare-me-form-info-common.svc.go:76`"
+       },
+       {
+        "at": "welfare/welfare-authority.go:161",
+        "what": "ห้ามเปลี่ยนไปใช้ cache: `loadAuthorityLevels` (approval_level ตัดสินว่าใครอนุมัติได้), approvals queue (`welfare/welfare-request-list.svc.go:404`), snapshot ตอนสร้างคำขอ (`welfare/welfare-position-helper.go:182`) และ validate ตอนบันทึก setting (`welfare/welfare-setting-update.svc.go:164`, `welfare/welfare-setting-other.svc.go:34`) เพราะต้องเห็นตำแหน่งที่ถูกปิดทันที"
+       }
+      ],
+      "impact": "เร็วขึ้น: หน้าตั้งค่าสวัสดิการ `GET /member/welfares/*` 7 endpoint และ form info ของสมาชิก ไม่ต้องยิง HRM 2 ครั้ง (positions + divisions) เมื่อ cache hit · `GET /member/welfare-requests/approvals` ไม่ได้ผล เพราะใช้ approval_level ตัดสินสิทธิ์จึงต้องอ่านสด\nข้อมูลค้าง: ชื่อตำแหน่ง/ฝ่ายที่แก้ใน HRM แสดงค่าเก่าได้นานเท่า TTL ถ้าต้องการให้เห็นทันที ทีม HRM ต้องส่ง event (service นี้มี `internal/kafka` อยู่แล้ว)\nทดสอบ: เปลี่ยนชื่อตำแหน่งใน HRM แล้วหน้า welfare เปลี่ยนภายใน TTL, ปิดตำแหน่งใน HRM แล้วบันทึก setting หรือสร้างคำขอต้อง reject ทันที"
      },
      {
       "modules": [
@@ -473,16 +210,25 @@
       ],
       "found": "`ListByIDs` ใน `welfare/welfare-request-read-helper.go:244` และ `standing-order/standing-order.svc.go:620`",
       "how": "TTL สั้น 1–5 นาที เพราะสถานะพนักงานเปลี่ยนได้",
-      "endpoints": [
-       "GET /member/me/welfare-requests",
-       "GET /member/standing-order-groups",
-       "GET /member/standing-order-groups/:id",
-       "GET /member/standing-orders",
-       "GET /member/standing-orders/:id",
-       "GET /member/welfare-requests",
-       "GET /member/welfare-requests/approvals",
-       "GET /member/welfare-requests/reviewed"
-      ]
+      "changes": [
+       {
+        "at": "hrm/hrm-employee.go:196",
+        "what": "เพิ่ม method แบบ cache คู่กับ `ListByIDs` เก็บพนักงานราย id ใน memory TTL 1–5 นาที แล้วยิง HRM เฉพาะ id ที่ miss · ถ้า HRM error ต้องคืน error ทั้งก้อน ไม่คืนแค่ส่วนที่อยู่ใน cache (ตามที่ `standing-order/standing-order.svc.go:600` ระบุไว้)"
+       },
+       {
+        "at": "welfare/welfare-request-read-helper.go:244",
+        "what": "`loadReadEmployees` (เรียกจาก :166 ตอนสร้าง read context ของ list/info) เปลี่ยนไปใช้ method แบบ cache · `welfare/welfare.mod.go:46` ถือ `*hrm.Client` ตรง ๆ จึงเรียก method ใหม่ได้เลย"
+       },
+       {
+        "at": "standing-order/standing-order.svc.go:620",
+        "what": "`loadEmployees` (ใช้ใน `buildGroupRows` :380 และ `buildOrderRows` :495) รับ `EmployeeResolver` interface (`standing-order/standing-order.mod.go:50`) ให้ส่ง decorator ที่ cache เข้าไปตอนสร้าง module (`modules.go:482`) โดยไม่ต้องแก้โค้ด standing-order"
+       },
+       {
+        "at": "hrm/hrm-employee.go:141",
+        "what": "ห้าม cache `GetByID`: ใช้ตรวจ actor และสถานะพนักงานตอน review/cancel/create (`welfare/welfare-request-review.svc.go:298`, `welfare/welfare-request-cancel.svc.go:66`) และตอน login แอดมิน (`auth/auth-admin-manage-login.svc.go:45`)"
+       }
+      ],
+      "impact": "เร็วขึ้น: list/info ของ welfare-requests (me, staff, approvals, reviewed) และ standing-orders / standing-order-groups รวม 8 endpoint ประหยัด HTTP ไป HRM 1 ครั้งต่อหน้าเมื่อ hit ครบทุก id ได้ผลไม่มากเพราะเป็น batch อยู่แล้ว\nข้อมูลค้าง: ชื่อ/ตำแหน่งของผู้สร้างและผู้อนุมัติอาจเป็นค่าเก่าได้นานเท่า TTL ไม่กระทบสิทธิ์เพราะ `GetByID` ยังอ่านสด · HRM ไม่ต้องแก้\nทดสอบ: เปลี่ยนชื่อพนักงานใน HRM แล้วรายการเปลี่ยนหลัง TTL, ปิด HRM แล้วหน้าที่มี id นอก cache ต้องตอบ error เหมือนเดิม"
      },
      {
       "modules": [
@@ -490,58 +236,29 @@
       ],
       "found": "อ่านเยอะ (44 call sites, `/agency/all` แบบ public และ `list-by-ids` ที่ service อื่นเรียก) แต่แอดมินแก้ sorting, status และ can-register บ่อยกว่า master data ตัวอื่น",
       "how": "ลบ key ทุกครั้งที่มี write",
-      "endpoints": [
-       "GET /internal/member/:id",
-       "GET /internal/member/agency",
-       "GET /internal/member/agency/all",
-       "POST /internal/member/member-ids",
-       "GET /internal/member/system/agency",
-       "GET /internal/member/system/agency/:id",
-       "POST /internal/member/system/agency/get-by-parent-ids",
-       "POST /internal/member/system/agency/list-by-ids",
-       "GET /member",
-       "GET /member/:id",
-       "POST /member/admin/register/:id/approve",
-       "GET /member/info/clan",
-       "GET /member/info/clan/:id",
-       "GET /member/info/relate-person",
-       "GET /member/info/relate-person/:id",
-       "GET /member/internal/:id",
-       "GET /member/me/:id",
-       "GET /member/me/info/clan",
-       "GET /member/me/info/clan/:id",
-       "GET /member/me/info/relate-person",
-       "GET /member/me/info/relate-person/:id",
-       "GET /member/me/welfare-requests",
-       "POST /member/me/welfare-requests/member-death",
-       "GET /member/me/welfares/associate-member-death",
-       "GET /member/me/welfares/member-death",
-       "GET /member/register",
-       "GET /member/register-meetings/meetings/:id",
-       "GET /member/register/:id",
-       "POST /member/register/generate-member-no",
-       "POST /member/register/member-classes/:member-classes",
-       "GET /member/system/agency",
-       "GET /member/system/agency/:id",
-       "GET /member/system/agency/all",
-       "POST /member/system/agency/list-by-ids",
-       "GET /member/welfare-requests",
-       "GET /member/welfare-requests/approvals",
-       "POST /member/welfare-requests/member-death",
-       "GET /member/welfare-requests/reviewed",
-       "GET /public/member/agency/all",
-       "GET /public/member/register/:id",
-       "POST /public/member/register/member-classes/:member-class",
-       "GET /public/member/system/agency"
+      "changes": [
+       {
+        "at": "entities/entities-agency.svc.go:252",
+        "what": "wrap `GetAgencyByID` (22 call sites) key `member:agency:{id}` ด้วย helper เดียวกับแถวข้อมูลที่อยู่ · `GetAgencyByIDs` (:267, 10 call sites รวม `list-by-ids` ที่ service อื่นเรียกผ่าน `routes/internal.go:24`) ใช้ MGET"
+       },
+       {
+        "at": "entities/entities-agency.svc.go:233",
+        "what": "cache `AgencyListAll` (internal `/agency/all` ที่ `routes/internal.go:40`) ด้วย key เดียว + version · `GetAgencyListAll` (:171, public `/agency/all` ที่ `routes/public.go:14`) cache เฉพาะตอนไม่มี search"
+       },
+       {
+        "at": "entities/entities-agency.svc.go:282",
+        "what": "ลบ key ใน `UpdateAgency` (:282), `CreateAgency` (:17), `UpdateSortingAgency` (:316), `UpdateStatusAgency` (:337), `DeleteAgencyByID` (:353), `UpdateCanRegisterAgency` (:439) แล้ว `INCR member:agency:ver` ทุกครั้ง เพราะ `UpdateAgency` เปลี่ยน `parent_id`/`parent_code` ได้ ซึ่งกระทบ list และต้นไม้ทั้งชุด ไม่ใช่แค่ key ของ id นั้น"
+       },
+       {
+        "at": "agency/agency-get-by-parent-all.svc.go:67",
+        "what": "(ทางเลือก) `GetAllAgencyIDs` ไล่ต้นไม้ทีละชั้นด้วย `GetAgencyByParentIDs` (`entities/entities-agency.svc.go:56`) 1 query ต่อชั้น ใช้ใน report agency-transfer cache ผลตาม id + type + version ได้"
+       },
+       {
+        "at": "agency/agency-list.svc.go:23",
+        "what": "ไม่ต้อง cache list หน้าแอดมิน (paginate + search + `IsParentAgencies`) เพราะแอดมินต้องเห็นผลทันทีหลังแก้ และ hit rate ต่ำ"
+       }
       ],
-      "invalidate": [
-       "POST /member/system/agency",
-       "PATCH /member/system/agency/:id",
-       "DELETE /member/system/agency/:id",
-       "PATCH /member/system/agency/:id/canregister",
-       "PATCH /member/system/agency/:id/status",
-       "PATCH /member/system/agency/sorting"
-      ]
+      "impact": "เร็วขึ้น: dropdown หน่วยงานของ public register, `/internal/member/agency/all` และ `list-by-ids` ที่ service อื่นเรียก, หน้า member/register/welfare ที่แสดงชื่อหน่วยงาน รวม ~42 endpoint\nเสี่ยง: เขียนบ่อยกว่า master อื่น ทุกครั้งที่ bump version list จะ miss ใหม่ทั้งชุด · ต้องใช้ Redis + ลบ key ไม่ใช้ in-memory เพราะแอดมินเปิด/ปิด status และ can-register แล้วคาดหวังผลทันทีทุก pod\nทีมอื่น: service อื่นไม่ต้องแก้\nทดสอบ: ย้าย parent แล้ว report agency-transfer เห็นโครงสร้างใหม่, toggle status/can-register/sorting แล้ว `/agency/all` เปลี่ยนทันที"
      },
      {
       "modules": [
@@ -559,100 +276,37 @@
       ],
       "found": "เป็น config ที่แอดมินแก้ อ่านมากกว่าเขียน",
       "how": "cache แถวข้อมูลแล้วลบ key เมื่อเขียน สำหรับ register-periods ให้ cache แค่แถวข้อมูล และคำนวณว่าเปิดรับสมัครอยู่หรือไม่ตอนอ่านทุกครั้ง",
-      "endpoints": [
-       "GET /internal/member/:id",
-       "POST /internal/member/member-ids",
-       "GET /internal/member/system/member-classes",
-       "GET /internal/member/system/member-classes/:id",
-       "GET /member",
-       "GET /member/:id",
-       "POST /member/admin/register/:id/approve",
-       "GET /member/info/member-class-file-types",
-       "GET /member/info/member-file-types",
-       "GET /member/info/watchlist/:id",
-       "PATCH /member/info/watchlist/:id",
-       "GET /member/internal/:id",
-       "GET /member/me/:id",
-       "GET /member/me/info/member-class-file-types",
-       "GET /member/me/info/watchlist",
-       "GET /member/me/info/watchlist/:id",
-       "GET /member/register",
-       "GET /member/register-meetings/meetings/:id",
-       "GET /member/register/:id",
-       "PATCH /member/register/:id",
-       "POST /member/register/generate-member-no",
-       "POST /member/register/member-classes/:member-classes",
-       "GET /member/system/fee-types",
-       "GET /member/system/fee-types/:id",
-       "GET /member/system/member-class-register-document",
-       "GET /member/system/member-class-register-document/:id",
-       "GET /member/system/member-class-register-periods",
-       "GET /member/system/member-class-register-periods/:id",
-       "GET /member/system/member-classes",
-       "GET /member/system/member-classes/:id",
-       "GET /member/system/member-edit-request-types",
-       "GET /member/system/member-edit-request-types/:id",
-       "GET /member/system/punishment-level",
-       "GET /member/system/punishment-level/:id",
-       "GET /member/system/salary-setting",
-       "GET /member/system/salary-setting/:id",
-       "GET /member/system/signature-types",
-       "GET /member/system/signature-types/:id",
-       "GET /member/system/watchlist-types",
-       "GET /member/system/watchlist-types/:id",
-       "GET /public/member/member-classes",
-       "GET /public/member/member-classes/:id",
-       "GET /public/member/register/:id",
-       "POST /public/member/register/member-classes/:member-class",
-       "GET /public/member/system/member-class-register-document",
-       "GET /public/member/system/member-class-register-document/:id",
-       "GET /public/member/system/member-class-register-periods",
-       "GET /public/member/system/member-classes",
-       "GET /public/member/system/member-classes/:member-classes-id"
+      "changes": [
+       {
+        "at": "entities/entities-member-class.svc.go:56",
+        "what": "wrap `GetMemberClassesByID` (19 call sites), `GetMemberClassesByIDs` (:69), `GetAllMemberClasses` (:191 ใช้ใน register-periods list) และ `ListMemberClasses` (:83 public `/member-classes`) ลบ key ใน `CreateMemberClasses` (:31), `UpdateSortingMemberClasses` (:120), `UpdateStatusMemberClasses` (:134), `DeleteMemberClasses` (:144), `UpdateMemberClass` (:204)"
+       },
+       {
+        "at": "register/register-create.svc.go:293",
+        "what": "ไม่ cache `GetMemberClassByType` (`entities/entities-member-class.svc.go:178`) เพราะ register create ใช้ `RegisterFee`, `RegisterFeeRejoin`, `IsRequireStock` คิดค่าสมัคร ถ้าค้างจะเก็บเงินผิด และเรียกแค่ครั้งเดียวต่อคำขอ"
+       },
+       {
+        "at": "entities/entities-member-class-register-document.svc.go:51",
+        "what": "wrap `GetByIDMemberClassRegisterDocument` (8 call sites), `GetMemberClassRegisterDocumentIDsByMemberClassID` (:137) และ `GetMemberClassRegisterDocumentsByMemberClassID` (:160 ใช้ใน `register/register-info.svc.go:1303`) โดย key ตาม member class · ลบ key ใน create (:31), update (:91), sorting (:101), status (:114), delete (:124)"
+       },
+       {
+        "at": "member-class-register-periods/member-class-register-periods-list.svc.go:35",
+        "what": "cache แค่แถวจาก `GetListMemberClassRegisterPeriods` (`entities/entities-member-class-register-periods.svc.go:17`) ส่วน `IsEnable` ที่คำนวณจาก `time.Now()` (:77) ต้องคำนวณทุกครั้งหลังอ่าน cache · ไม่ cache `ListMemberClassRegisterPeriodsCheckDate` (entity :117) ที่ใช้ตรวจช่วงเวลาซ้อนตอน create/update · ลบ key ใน create (:95), update (:32), delete (:69) ของ entity"
+       },
+       {
+        "at": "entities/entities-fee-types.svc.go:52",
+        "what": "wrap by-ID ของตาราง config เล็ก: `GetFeeTypesByID`, `GetSalarySettingByID` (`entities/entities-salary-setting.svc.go:79`), `GetSignatureSettingByID` (`entities/entities-signature-setting.svc.go:61`), `GetPunishmentLevelByID` (`entities/entities-punishment-level.svc.go:80`), `GetWatchlistTypesByID`/`GetWatchlistTypesByIDs` (`entities/entities-watchlist-types.svc.go:71`, :86), `GetMemberEditRequestTypeByID` (`entities/entities-member-edit-request-type.svc.go:40`) แต่ละตัวมี 1–6 call sites"
+       },
+       {
+        "at": "entities/entities-fee-types.svc.go:94",
+        "what": "ลบ key ใน write ของ 6 ตารางข้างบน (บรรทัดในไฟล์ entity ของแต่ละตาราง): fee-types :32/:94/:113/:123/:133, salary-setting :18/:93/:112/:131/:162, signature-setting :19/:75/:85/:95/:111, punishment-level :17/:95/:114/:138/:157, watchlist-types :44/:134/:147/:162/:172, member-edit-request-types :65/:81/:96"
+       },
+       {
+        "at": "entities/entities-member-file-type.svc.go:17",
+        "what": "`member-files-type` และ member-class file types (`entities/entities-member-class-member-file-type.svc.go:14`) อ่านอย่างเดียว ไม่มี write route จึง cache TTL 24 ชม. ไม่ต้องลบ key · `user-class-setting` ลงทะเบียนที่ `modules.go:340` แต่ไม่มี route ใน `routes/` ข้ามได้"
+       }
       ],
-      "invalidate": [
-       "POST /member/system/fee-types",
-       "PATCH /member/system/fee-types/:id",
-       "DELETE /member/system/fee-types/:id",
-       "PATCH /member/system/fee-types/:id/status",
-       "PATCH /member/system/fee-types/sorting",
-       "POST /member/system/member-class-register-document",
-       "PATCH /member/system/member-class-register-document/:id",
-       "DELETE /member/system/member-class-register-document/:id",
-       "PATCH /member/system/member-class-register-document/:id/status",
-       "PATCH /member/system/member-class-register-document/sorting",
-       "POST /member/system/member-class-register-periods",
-       "PATCH /member/system/member-class-register-periods/:id",
-       "DELETE /member/system/member-class-register-periods/:id",
-       "POST /member/system/member-classes",
-       "PATCH /member/system/member-classes/:id",
-       "DELETE /member/system/member-classes/:id",
-       "PATCH /member/system/member-classes/:id/status",
-       "PATCH /member/system/member-classes/sorting",
-       "POST /member/system/member-edit-request-types",
-       "PATCH /member/system/member-edit-request-types/:id",
-       "DELETE /member/system/member-edit-request-types/:id",
-       "POST /member/system/punishment-level",
-       "PATCH /member/system/punishment-level/:id",
-       "DELETE /member/system/punishment-level/:id",
-       "PATCH /member/system/punishment-level/:id/status",
-       "PATCH /member/system/punishment-level/sorting",
-       "POST /member/system/salary-setting",
-       "PATCH /member/system/salary-setting/:id",
-       "DELETE /member/system/salary-setting/:id",
-       "PATCH /member/system/salary-setting/:id/status",
-       "PATCH /member/system/salary-setting/sorting",
-       "POST /member/system/signature-types",
-       "PATCH /member/system/signature-types/:id",
-       "DELETE /member/system/signature-types/:id",
-       "PATCH /member/system/signature-types/:id/status",
-       "PATCH /member/system/signature-types/sorting",
-       "POST /member/system/watchlist-types",
-       "PATCH /member/system/watchlist-types/:id",
-       "DELETE /member/system/watchlist-types/:id",
-       "PATCH /member/system/watchlist-types/:id/status",
-       "PATCH /member/system/watchlist-types/sorting"
-      ]
+      "impact": "เร็วขึ้น: public register (member-classes, register document, register periods), member/register info, watchlist, member-edit-request และหน้า config ของแอดมิน รวม ~49 endpoint\nเสี่ยง: member class มีค่าสมัครและเงื่อนไขสมัคร ต้องใช้ Redis + ลบ key ไม่ใช้ in-memory · register periods ถ้า cache ผลเปิด/ปิดไว้จะเปิดรับสมัครเลยเวลา จึง cache แค่แถว\nทีมอื่น: service อื่นไม่ต้องแก้\nทดสอบ: แก้ค่าสมัครแล้วสมัครทันทีต้องได้ค่าใหม่, ตั้ง period ให้หมดเขตในอีก 1 นาทีแล้ว list ต้องเปลี่ยนเป็นปิดโดยไม่ต้องลบ cache, แก้ watchlist type แล้วหน้า watchlist เห็นชื่อใหม่"
      }
     ]
    },
@@ -729,7 +383,7 @@
   "commit": "661e29578",
   "date": "2026-12-17",
   "summary": "finance ดึง master data จาก member, account และ HRM ผ่าน HTTP แทบทุกจุด และหลายจุดยิงใน loop สิ่งที่ได้ผลที่สุดคือ cache ที่ proxy layer กับ config ของ finance เอง ส่วนยอดเงิน ธุรกรรม และข้อมูลสมาชิกไม่ควร cache",
-  "note": "call sites นับเฉพาะนอก `app/modules/entities` และ `app/modules/proxy` ไม่รวม test · path อ้างจาก `app/modules/` ยกเว้นที่ขึ้นต้นด้วย `internal/` · endpoint ทุกตัวต่อจาก `/api/{version}`",
+  "note": "call sites นับเฉพาะนอก `app/modules/entities` และ `app/modules/proxy` ไม่รวม test · path อ้างจาก `app/modules/` ยกเว้นที่ขึ้นต้นด้วย `internal/`",
   "groups": [
    {
     "level": "p1",
@@ -744,70 +398,33 @@
       ],
       "found": "`BanksGetInfoRequest` ถูกเรียก 39 จุด (16 จุดอยู่ใน loop) และ `BankBranchGetInfoRequest` 23 จุด (4 จุดใน loop) ทุกครั้งยิง HTTP ไป member service\n`bank-branch/bank-branch-info.svc.go` มี Redis cache 5 นาทีอยู่แล้ว แต่ครอบแค่ caller ที่เรียกผ่าน module ส่วน `banks` module รับ Redis เข้ามาแต่ไม่ได้ใช้",
       "how": "ย้าย cache ลงไปที่ proxy layer ให้ทุก caller ได้ผล ใช้ TTL 5–15 นาที เพราะ finance ไม่รู้ว่า member แก้ข้อมูลเมื่อไร\nresponse ของ bank มี `image.url` ถ้าเป็น presigned URL ต้องตั้ง TTL ให้สั้นกว่าอายุ URL",
-      "upstream": [
-       "GET /internal/member/system/banks/:id",
-       "GET /internal/member/system/bank-branches/:id"
-      ],
-      "hot": [
+      "changes": [
        {
-        "eps": [
-         "POST /finance/billing-overpayment-resolutions",
-         "GET /finance/billings/:id/overpayment",
-         "GET /finance/finance-document-payments/voucher-transfer-external/export",
-         "GET /finance/finance-documents/:id",
-         "GET /finance/me/finance-documents/:id",
-         "POST /finance/pos/deposit",
-         "POST /finance/pos/withdraw",
-         "GET /finance/reports/finance-bank-balance/bank/:bank_id",
-         "GET /finance/statement-matchings",
-         "GET /finance/statement-matchings/pending-review/export",
-         "POST /internal/finance/counter-service-requests/loan-disbursement",
-         "GET /internal/finance/finance-documents/:id"
-        ],
-        "note": "เรียก bank หรือ bank-branch ต่อแถวใน loop"
+        "at": "proxy/proxy-banks.svc.go:16",
+        "what": "ครอบ `BanksGetInfoRequest` ด้วย cache key `finance:bank:{id}` TTL 10 นาที เก็บเฉพาะ response ที่ `Code` เป็น 200 ไม่เก็บ 412 หรือ error\n`image.url` เป็น presigned URL ที่ member ขอจาก storage ทุกครั้ง (`banks/banks-info.svc.go:57` ใน repo `mcop-service-member`) TTL ต้องสั้นกว่าอายุ URL ให้เช็คค่ากับทีม storage"
+       },
+       {
+        "at": "proxy/proxy-bank-branchs.svc.go:15",
+        "what": "ครอบ `BankBranchGetInfoRequest` key `finance:bank-branch:{id}` TTL 15 นาที (ไม่มี URL) ไม่เก็บ 412"
+       },
+       {
+        "at": "internal/redis/redis-json.client.go:21",
+        "what": "เพิ่ม helper ข้าง `GetJSON`/`SetJSON` เช่น `GetOrLoadJSON(ctx, key, ttl, dst, load)` ถ้า Redis get หรือ set error ให้ log แล้วเรียก `load` ต่อ ไม่คืน error ทุก row ใช้ตัวนี้ร่วมกัน"
+       },
+       {
+        "at": "proxy/proxy.svc.go:11",
+        "what": "เพิ่ม field cache ใน `Service` รับผ่าน `New` (`proxy/proxy.mod.go:12`) แล้วส่ง Redis client ที่ `modules.go:201` ต้อง nil-safe เพราะ test หลายไฟล์สร้าง `&Service{}` ตรง ๆ\nRedis ตัวเดิมเก็บ state ของ `idempotency` และ `jobs` ถ้า eviction policy เป็น `allkeys-*` key เหล่านั้นอาจถูกไล่ออก ให้แยก client ชื่อใหม่ใน `conf.Database.Redis` แล้วเรียก `rd.Svc.DB(name)` (`internal/redis/redis.svc.go:34`)"
+       },
+       {
+        "at": "bank-branch/bank-branch-info.svc.go:19",
+        "what": "ลบ cache เดิมใน `InfoService` (:23-42) ให้เรียก proxy ที่ cache แล้ว ตอนนี้ Redis error ทำทั้งคำขอล้ม และใช้ key `banks:{id}` เก็บข้อมูลสาขา ซึ่งชนกับ key ธนาคารได้ถ้าตั้งชื่อแบบเดียวกัน\nลบ field `Redis` ที่ไม่ได้ใช้ใน `banks/banks.mod.go:20` และที่ส่งเข้าที่ `modules.go:307`, `:313`"
+       },
+       {
+        "at": "statement-matchings/statement-matchings.list.svc.go:109",
+        "what": "loop ยิง `GetFinanceBankBySearchOrID` (DB) + bank + branch ต่อแถว ให้รวม `FinanceBankID` ก่อน loop แล้วใช้ `GetFinanceBankByIDs` กับ `BanksGetBulkInfosRequest` (`proxy/proxy-bank-get-bulk-infos.svc.go:16`) อย่างละครั้ง\nทำแบบเดียวกันที่ `statement-matchings/statement-matchings-pending-review-export.svc.go:99`, `finance-banks/finance-banks-list-summary.svc.go:61` และ `finance-documents/finance-document-info.svc.go:750` ส่วน branch ไม่มี batch ตาม ID ให้พึ่ง cache"
        }
       ],
-      "endpoints": [
-       "GET /finance/billing-externals/:id",
-       "POST /finance/billing-overpayment-resolutions",
-       "GET /finance/billings/:id/overpayment",
-       "GET /finance/cashier-activities/:id",
-       "GET /finance/counter-service-requests/:id",
-       "POST /finance/finance-banks",
-       "GET /finance/finance-banks/:id",
-       "PATCH /finance/finance-banks/:id",
-       "GET /finance/finance-banks/summary",
-       "GET /finance/finance-code-options/:id",
-       "GET /finance/finance-document-payments/:id",
-       "PATCH /finance/finance-document-payments/:id/payment-method",
-       "GET /finance/finance-document-payments/voucher-transfer-external/export",
-       "GET /finance/finance-documents/:id",
-       "GET /finance/me/finance-documents/:id",
-       "GET /finance/me/member-accounts/:id",
-       "GET /finance/member-account-initial-requests/:id",
-       "POST /finance/member-account-initial-requests/:id/approve",
-       "POST /finance/member-account-initial-requests/juristic",
-       "GET /finance/member-accounts/:id",
-       "PATCH /finance/member-accounts/:id/interest",
-       "GET /finance/member-stock-dividend-years/export/:year",
-       "GET /finance/member-stock-requests/:id",
-       "POST /finance/pos/deposit",
-       "POST /finance/pos/withdraw",
-       "GET /finance/reports/account-interest-payout-fixed-deposit",
-       "GET /finance/reports/account-interest-payout-fixed-deposit/export",
-       "GET /finance/reports/account-interest-payout-fixed-deposit/pdf",
-       "GET /finance/reports/account-next-interest-payout",
-       "GET /finance/reports/finance-bank-balance/bank/:bank_id",
-       "GET /finance/statement-matchings",
-       "GET /finance/statement-matchings/:id",
-       "POST /finance/statement-matchings/check-delete-condition",
-       "POST /finance/statement-matchings/import",
-       "GET /finance/statement-matchings/pending-review/export",
-       "GET /internal/finance/counter-service-requests/:id",
-       "POST /internal/finance/counter-service-requests/loan-disbursement",
-       "GET /internal/finance/finance-banks/:id",
-       "GET /internal/finance/finance-documents/:id"
-      ]
+      "impact": "เร็วขึ้น: ~39 endpoint ที่แสดงชื่อธนาคารหรือสาขา เช่น finance-documents info, statement-matchings list/export, POS deposit/withdraw, member-accounts, report fixed-deposit โดย 12 endpoint ที่เรียกใน loop จะไม่ยิง HTTP ไป member ต่อแถวอีก\nเสี่ยง: member แก้ชื่อหรือปิดใช้ธนาคาร finance เห็นช้าสุดเท่า TTL ถ้า TTL ยาวกว่าอายุ presigned URL รูปธนาคารจะเปิดไม่ได้ Redis สะดุดต้องยังอ่านจาก member ได้\nทีมอื่น: member ไม่ต้องแก้ ถ้าต้องการเห็นทันทีให้ member ส่ง event ผ่าน Kafka ซึ่ง finance ยังปิดไว้ (`modules.go:250`)\nทดสอบ: hit/miss, Redis ล่มแล้วคำขอยังผ่าน, 412 ไม่ถูก cache, รูปธนาคารยังเปิดได้ตอน key ใกล้หมดอายุ"
      },
      {
       "modules": [
@@ -818,98 +435,37 @@
       ],
       "found": "`MemberClassGetInfoRequest` 18 จุด (16 ใน loop), `MemberClassListAll` 17 จุด, `PrefixGetInfo` 17 จุด (7 ใน loop), `AgencyGetInfoRequest` 10 จุด (5 ใน loop)\nหนักสุดคือ report export ที่ยิง DB 1 ครั้ง + HTTP 2 ครั้งต่อแถว เช่น `report/member-stock-request-report-exports.svc.go:242-262`",
       "how": "cache ที่ proxy layer TTL 5–15 นาที และเปลี่ยน export ไปใช้ batch ที่มีอยู่แล้ว (`GetPrefixByIDs`, `GetAgencyByIDs`)",
-      "upstream": [
-       "GET /internal/member/system/member-classes",
-       "GET /internal/member/system/member-classes/:id",
-       "GET /internal/member/system/prefix/:id",
-       "GET /internal/member/system/agency/:id"
-      ],
-      "hot": [
+      "changes": [
        {
-        "eps": [
-         "GET /finance/member-stock-request-meetings/meetings/:id",
-         "GET /finance/member-stock-requests",
-         "GET /finance/reports/account-top-deposit/export",
-         "GET /finance/reports/member-stock-request-decrease/export",
-         "GET /finance/reports/member-stock-request-increase",
-         "GET /finance/reports/member-stock-request-increase/export",
-         "GET /finance/reports/member-stock-request/export"
-        ],
-        "note": "report / list ที่ยิง prefix และ agency ต่อสมาชิก 1 คน"
+        "at": "proxy/proxy-member-classes.svc.go:16",
+        "what": "ครอบ `MemberClassGetInfoRequest` key `finance:member-class:{id}` TTL 15 นาที และเก็บผลของ `MemberClassListAll` (:55) กับ `MemberClassListAllComplete` (:151) ทั้งก้อนคนละ key เก็บเฉพาะ response ที่สำเร็จ"
        },
        {
-        "eps": [
-         "GET /finance/stock-monthly-conditions",
-         "POST /finance/stock-monthly-conditions",
-         "GET /finance/stock-monthly-conditions/:id",
-         "PATCH /finance/stock-monthly-conditions/:id",
-         "GET /finance/stock-special-project-periods",
-         "POST /finance/stock-special-project-periods",
-         "GET /finance/stock-special-project-periods/:id",
-         "PATCH /finance/stock-special-project-periods/:id",
-         "GET /finance/stock-special-projects",
-         "GET /finance/stock-withdraw-limits",
-         "POST /finance/stock-withdraw-limits",
-         "GET /finance/stock-withdraw-limits/:id",
-         "PATCH /finance/stock-withdraw-limits/:id"
-        ],
-        "note": "เรียก member class ต่อแถว"
+        "at": "proxy/proxy-prefix.svc.go:40",
+        "what": "ครอบ `PrefixGetInfo` key `finance:prefix:{id}` TTL 15 นาที ส่วน `GetPrefixByIDs` (:74) ให้อ่าน key รายตัวด้วย MGET แล้วยิงเฉพาะ ID ที่ขาด"
+       },
+       {
+        "at": "proxy/proxy-agency.svc.go:126",
+        "what": "ครอบ `AgencyGetInfoRequest` key `finance:agency:{id}` TTL 15 นาที และ `GetAgencyByIDs` (:74) แบบ MGET เหมือน prefix\nอีกทางคืออ่าน foreign table `agencies` ที่ mount จาก member (`entities/entities-agencies-svc.go:29`) ซึ่ง `counter-transactions/counter-transactions-list.svc.go:181` ใช้อยู่แล้ว"
+       },
+       {
+        "at": "report/member-stock-request-report-exports.svc.go:242",
+        "what": "`renderMemberStockSheet` ยิง `GetMemberByID` + `PrefixGetInfo` + `AgencyGetInfoRequest` ต่อแถว ให้รวม `MemberID` ก่อน loop แล้วใช้ `GetMemberByIDs` (`entities/entities-member.svc.go:16`), `GetPrefixByIDs`, `GetAgencyByIDs` อย่างละครั้งแล้วอ่านจาก map"
+       },
+       {
+        "at": "report/report-member-stock-request-decrease.svc.go:438",
+        "what": "แก้ N+1 แบบเดียวกัน และเช็ค error ของ `GetMemberByID` ก่อนอ่าน `memberData.AgencyID` ตอนนี้ทิ้ง error ไว้ ถ้าหาสมาชิกไม่เจอจะ panic"
+       },
+       {
+        "at": "member-stock-request/member-stock-request-report-increase-list.svc.go:77",
+        "what": "มี memo ต่อคำขอแล้วแต่ยังยิง 1 ครั้งต่อ member, prefix และ agency ที่ยังไม่เจอ ให้ batch ก่อน loop แบบเดียวกัน\nจุดเดียวกันที่ `report/member-stock-request-increase-export.svc.go:83` และ `member-stock-request/member-stock-request-list.svc.go:173` (prefix ทีละตัว ทั้งที่ agency ใช้ batch แล้ว)"
+       },
+       {
+        "at": "stock-monthly-conditions/stock-monthly-conditions-list.svc.go:65",
+        "what": "list หา member class ทีละ ID ให้โหลด `MemberClassListAllComplete` ครั้งเดียวแล้ว map จุดเดียวกันที่ `stock-withdraw-limits/stock-withdraw-limits-list.svc.go:88`, `stock-special-project-periods/stock-special-project-periods.list.svc.go:99` และ `stock-special-project/stock-special-project-list.svc.go:89`\nส่วน create/update ที่เรียกเพื่อ validate ไม่ต้องแก้ ได้ผลจาก cache ข้อแรก"
        }
       ],
-      "endpoints": [
-       "POST /admin/finance/pos/interest-payout",
-       "GET /finance/accounts/:account_id",
-       "GET /finance/counter-service-requests/:id",
-       "GET /finance/finance-documents/:id",
-       "GET /finance/me/finance-documents/:id",
-       "GET /finance/me/member-accounts",
-       "GET /finance/me/member-stock-dividend-years/:id",
-       "GET /finance/member-account-books/member-account/:member_account_id",
-       "GET /finance/member-account-books/member-account/:member_account_id/history/:audit_id",
-       "GET /finance/member-accounts",
-       "GET /finance/member-stock-books/member/:member_id",
-       "GET /finance/member-stock-books/member/:member_id/history/:audit_id",
-       "GET /finance/member-stock-dividend-years/:id",
-       "GET /finance/member-stock-request-meetings/meetings/:id",
-       "GET /finance/member-stock-requests",
-       "GET /finance/member-stock-requests/:id",
-       "GET /finance/member-stock-requests/:id/history/:audit_id",
-       "GET /finance/pos/interest-payout/details",
-       "GET /finance/pos/interest-payout/pending-payout/details",
-       "GET /finance/reports/account-balance-member",
-       "GET /finance/reports/account-balance-member/export",
-       "GET /finance/reports/account-balance-member/pdf",
-       "GET /finance/reports/account-balance-summary/export",
-       "GET /finance/reports/account-interest-payout-fixed-deposit",
-       "GET /finance/reports/account-interest-payout-fixed-deposit/export",
-       "GET /finance/reports/account-interest-payout-fixed-deposit/pdf",
-       "GET /finance/reports/account-interest-payout-method",
-       "GET /finance/reports/account-interest-payout-method/export",
-       "GET /finance/reports/account-next-interest-payout",
-       "GET /finance/reports/account-next-interest-payout/export",
-       "GET /finance/reports/account-next-interest-payout/pdf",
-       "GET /finance/reports/account-top-deposit/export",
-       "GET /finance/reports/member-stock-request-decrease/export",
-       "GET /finance/reports/member-stock-request-increase",
-       "GET /finance/reports/member-stock-request-increase/export",
-       "GET /finance/reports/member-stock-request/export",
-       "GET /finance/stock-monthly-conditions",
-       "POST /finance/stock-monthly-conditions",
-       "GET /finance/stock-monthly-conditions/:id",
-       "PATCH /finance/stock-monthly-conditions/:id",
-       "GET /finance/stock-special-project-periods",
-       "POST /finance/stock-special-project-periods",
-       "GET /finance/stock-special-project-periods/:id",
-       "PATCH /finance/stock-special-project-periods/:id",
-       "GET /finance/stock-special-projects",
-       "GET /finance/stock-withdraw-limits",
-       "POST /finance/stock-withdraw-limits",
-       "GET /finance/stock-withdraw-limits/:id",
-       "PATCH /finance/stock-withdraw-limits/:id",
-       "GET /internal/finance/counter-service-requests/:id",
-       "POST /internal/finance/counter-service-requests/loan-disbursement",
-       "GET /internal/finance/finance-documents/:id"
-      ]
+      "impact": "เร็วขึ้น: ~52 endpoint โดยหนักสุดคือ report export หุ้น (member-stock-request, increase, decrease, account-top-deposit) ที่ลดจาก DB 1 + HTTP 2 ต่อแถวเหลือไม่กี่ query ต่อไฟล์ รวมถึง list/CRUD ของ stock config 13 endpoint และ report ดอกเบี้ยที่เรียก `MemberClassListAll`\nเสี่ยง: member แก้คำนำหน้า หน่วยงาน หรือประเภทสมาชิก finance เห็นช้าสุดเท่า TTL ประเภทสมาชิกที่เพิ่งถูกลบยังผ่าน validate ตอนสร้าง stock config ได้ภายใน TTL\nทีมอื่น: member ไม่ต้องแก้ batch endpoint `prefix/list-by-ids` และ `agency/list-by-ids` มีอยู่แล้ว\nทดสอบ: export ไฟล์ใหญ่เทียบผลก่อน-หลัง, สมาชิกที่หาไม่เจอต้องไม่ panic, Redis ล่มยัง export ได้"
      },
      {
       "modules": [
@@ -918,70 +474,33 @@
       ],
       "found": "`GetPaymentMethodByMethod` และตัวที่เกี่ยวข้องถูกเรียก 62 จุด และ `member-stock-transaction-types` 14 จุด (6 ใน loop) ไม่มีโค้ดที่เขียนสองตารางนี้เลย ข้อมูลมาจาก migration",
       "how": "โหลดเข้า memory ครั้งเดียวแล้วเก็บไว้ ไม่ต้อง invalidate ถ้าแก้ข้อมูลผ่าน migration ให้ restart service",
-      "hot": [
+      "changes": [
        {
-        "eps": [
-         "GET /finance/me/member-stock-transactions",
-         "POST /finance/me/member-stocks/statement-request",
-         "POST /finance/member-stock-books/print",
-         "GET /finance/member-stock-transactions"
-        ],
-        "note": "หา transaction type ต่อแถว"
+        "at": "entities/entities-payment-method.svc.go:13",
+        "what": "โหลดตาราง `payment_methods` ทั้งหมดครั้งแรกที่เรียก แล้วให้ `GetPaymentMethodByMethod`, `GetPaymentMethodsByMethods` (:24), `GetPaymentMethodByName` (:54), `GetPaymentMethodByPrintCode` (:65) อ่านจาก map\nหาไม่เจอคืน `sql.ErrNoRows` เหมือนเดิม และคืน copy ไม่คืน pointer ใน map เพราะ caller อาจแก้ struct"
+       },
+       {
+        "at": "entities/entities-member-stock-transaction-types.svc.go:14",
+        "what": "ทำแบบเดียวกันกับ `GetMemberStockTransactionTypeByCode` และ `ListAllMemberStockTransactionType` (:29) และให้ตัวซ้ำ `GetMemberStockTransactionByType` (`entities/entities-member-stock-transactions.svc.go:200`) อ่าน map เดียวกัน"
+       },
+       {
+        "at": "entities/entities.svc.go:13",
+        "what": "เก็บ map เป็น pointer field ใน `Service` (มี `sync.RWMutex`) และ copy ต่อใน `WithTx` (`entities/entities-helper.svc.go:79`) ไม่ใช้ตัวแปร package-level เพื่อให้ test แต่ละชุดใช้ DB ของตัวเอง\nถ้าโหลดครั้งแรกไม่ผ่านให้ลองใหม่ครั้งถัดไป อย่าใช้ `sync.Once` ที่จำ error ไว้"
+       },
+       {
+        "at": "member-stock-transactions/member-stock-transactions-list.svc.go:124",
+        "what": "loop เรียก `GetMemberStockTransactionTypeByCode` ต่อแถว ทั้งที่ :82 โหลด type ทั้งหมดมาแล้ว ให้อ่านจากผลของ :82 แทน"
+       },
+       {
+        "at": "member-stock-books/member-stock-book-prints.svc.go:140",
+        "what": "print สมุดหุ้นหา type ต่อรายการที่ :140, :259, :676 เช่นเดียวกับ `member-stock/member-stock-send-email.svc.go:140` และ `member-stock-dividends/member-stock-dividends-list.svc.go:79` ถ้าทำข้อ 2 แล้วไม่ต้องแก้ ถ้าไม่ทำให้โหลด list ครั้งเดียวก่อน loop"
+       },
+       {
+        "at": "internal/cmd/migrateCmd.go:26",
+        "what": "migration รันเป็นคำสั่งแยกและไม่ restart app ให้ ถ้า migration แก้สองตารางนี้ต้อง restart service หลัง migrate ให้ใส่ไว้ใน checklist deploy"
        }
       ],
-      "endpoints": [
-       "POST /admin/finance/cashier/balance-adjustment",
-       "POST /admin/finance/counters/:id/close",
-       "GET /finance/billing-externals/:id",
-       "GET /finance/billings/:id/payments",
-       "POST /finance/cash-transfer-requests/:id/cancel",
-       "POST /finance/cash-transfer-requests/:id/confirm",
-       "POST /finance/cash-transfer-requests/:id/reject",
-       "POST /finance/cash-transfer-requests/cashier",
-       "POST /finance/cashier-activities",
-       "POST /finance/cashier-activities/:id/cancel",
-       "POST /finance/cashier-activities/:id/confirm",
-       "GET /finance/cashier-activities/:id/counter-transactions",
-       "POST /finance/cashier/balance-adjustment",
-       "POST /finance/cashier/clock-out",
-       "POST /finance/cashier/close",
-       "POST /finance/cashier/open",
-       "GET /finance/counter-service-requests",
-       "GET /finance/counter-service-requests/:id",
-       "POST /finance/counter-service-requests/payment",
-       "POST /finance/counter-service-requests/payment/export",
-       "POST /finance/counter-service-requests/payment/pdf",
-       "POST /finance/counter-service-requests/receive",
-       "GET /finance/counter-transactions/:id/purchase-stock-document",
-       "POST /finance/counters/:id/close",
-       "GET /finance/finance-documents/:id",
-       "POST /finance/finance-documents/:id/cancel",
-       "POST /finance/finance-documents/payment-voucher",
-       "POST /finance/finance-documents/receipt",
-       "POST /finance/finance-journals/post-account",
-       "GET /finance/me/finance-documents/:id",
-       "GET /finance/me/member-stock-transactions",
-       "GET /finance/me/member-stock-transactions/:id",
-       "POST /finance/me/member-stocks/statement-request",
-       "POST /finance/member-account-initial-requests/:id/approve",
-       "POST /finance/member-account-initial-requests/juristic",
-       "POST /finance/member-accounts/request-close",
-       "POST /finance/member-stock-books/print",
-       "GET /finance/member-stock-requests/:id",
-       "GET /finance/member-stock-transactions",
-       "GET /finance/member-stock-transactions/:id",
-       "POST /finance/pos/counter-service-requests/payment-approve",
-       "POST /finance/pos/counter-service-requests/receive-approve",
-       "POST /finance/pos/deposit",
-       "POST /finance/pos/member-stock-dividend-year-allocates/:id/approve",
-       "POST /finance/pos/withdraw",
-       "GET /finance/reports/purchase-and-loan-payment",
-       "GET /finance/reports/purchase-and-loan-payment/pdf",
-       "GET /internal/finance/counter-service-requests/:id",
-       "POST /internal/finance/counter-service-requests/payment",
-       "POST /internal/finance/counter-service-requests/receive",
-       "GET /internal/finance/finance-documents/:id"
-      ]
+      "impact": "เร็วขึ้น: ตัด query เล็ก ๆ ที่ซ้ำหลายครั้งต่อคำขอใน ~51 endpoint กลุ่มรับ-จ่ายเงิน POS cashier counter-service-request และ finance-documents และ 4 endpoint list/print หุ้นที่หา type ต่อแถว\nเสี่ยง: แก้ข้อมูลผ่าน migration หรือ SQL มือโดยไม่ restart จะเห็นค่าเก่า ไม่มีปัญหาหลาย instance เพราะ app ไม่เขียนสองตารางนี้\nทดสอบ: method หรือ code ที่ไม่มีอยู่ยังได้ `sql.ErrNoRows`, แก้ struct ที่ได้แล้วไม่กระทบรอบถัดไป, test ที่ seed ต่างกันไม่ปนกัน"
      },
      {
       "modules": [
@@ -990,106 +509,33 @@
       ],
       "found": "`finance-code` ถูกเรียก 95 จุด (11 ใน loop) และ `finance-code-options` 57 จุด (7 ใน loop) ใช้ใน flow รับชำระ ลงบัญชี และ POS",
       "how": "เป็นข้อมูลของ finance เอง จึงลบ key ได้ทันทีเมื่อ create, update หรือ delete ใน module finance-code และ finance-code-options",
-      "hot": [
+      "changes": [
        {
-        "eps": [
-         "POST /finance/billing-overpayment-resolutions",
-         "POST /finance/cashier-activities/:id/confirm",
-         "POST /finance/counter-service-requests/payment",
-         "POST /finance/counter-service-requests/receive",
-         "POST /finance/finance-journals/post-account",
-         "GET /finance/me/member-stock-dividend-years/:id",
-         "GET /finance/member-account-direct-debits/:id",
-         "POST /finance/member-accounts/request-close",
-         "GET /finance/member-stock-dividend-years/:id",
-         "POST /finance/pos/counter-service-requests/payment-approve",
-         "POST /finance/pos/withdraw",
-         "POST /internal/finance/counter-service-requests/loan-disbursement",
-         "POST /internal/finance/counter-service-requests/payment",
-         "POST /internal/finance/counter-service-requests/receive"
-        ],
-        "note": "หา finance code หรือ option ต่อรายการ"
+        "at": "entities/entities-finance-code.svc.go:115",
+        "what": "`GetFinanceCodeByID` อ่าน Redis key `finance:finance-code:{id}` เฉพาะตอนไม่มี `TxOption` ถ้ามี tx ให้อ่าน DB ตามเดิม TTL 30 นาทีกันลืมลบ\n`GetFinanceCodeByIDs` (:359) และ `GetFinanceCodeMapByIDs` (:373) อ่านแบบ MGET แล้ว query เฉพาะที่ขาด ห้ามแตะ `GetFinanceCodeByIDWithLock` (:132) ที่ใช้ `FOR UPDATE`"
+       },
+       {
+        "at": "entities/entities-finance-code-options.svc.go:105",
+        "what": "ทำแบบเดียวกันกับ `GetFinanceCodeOptionByID` และ `GetFinanceCodeOptionByIDs` (:118) key `finance:finance-code-option:{id}`"
+       },
+       {
+        "at": "entities/entities.svc.go:13",
+        "what": "เพิ่ม Redis client ใน entities `Service` ส่งเข้าที่ `modules.go:203` (`rd` สร้างไว้แล้วที่ :192) copy ต่อใน `WithTx` (`entities/entities-helper.svc.go:79`) และใช้ helper ที่อ่าน DB ต่อเมื่อ Redis error แบบเดียวกับ proxy ใช้ร่วมกับ stocks และ config ใน row อื่น"
+       },
+       {
+        "at": "finance-code/finance-code-update.svc.go:51",
+        "what": "ลบ key หลัง tx commit ใน `UpdateService` (หลัง `RunInstantInTx` ที่ :55 คืน nil) และ `DeleteService` (`finance-code/finance-code-delete.svc.go:15`) ห้ามลบใน tx เพราะคำขออื่นจะอ่านค่าเก่าก่อน commit แล้วเขียนกลับเข้า cache\n`CreateService` (`finance-code/finance-code-create.svc.go:31`) ไม่ต้องลบถ้าไม่ cache ผลที่หาไม่เจอ"
+       },
+       {
+        "at": "finance-code-options/finance-code-options-update.svc.go:26",
+        "what": "ลบ key หลัง commit ใน `UpdateFinanceCodeOptionsService` และ `DeleteFinanceCodeOptionSvc` (`finance-code-options/finance-code-options-delete.svc.go:12`) ส่วน `CreateFinanceCodeOptionService` (`finance-code-options/finance-code-options-create.svc.go:21`) เหมือน finance-code"
+       },
+       {
+        "at": "counter-service-request/counter-service-request-payment.svc.go:115",
+        "what": "loop หา finance code ทีละรายการ ให้รวม ID แล้วเรียก `GetFinanceCodeMapByIDs` ครั้งเดียว จุดเดียวกันที่ `counter-service-request/counter-service-request-receive.svc.go:165`, `counter-service-request/counter-service-request-payment-internal.svc.go:145` และ option ที่ `counter-service-request/counter-service-request-approve-payment.svc.go:561`"
        }
       ],
-      "endpoints": [
-       "POST /admin/finance/cashier/balance-adjustment",
-       "POST /admin/finance/pos/interest-payout",
-       "POST /finance/accounts",
-       "POST /finance/billing-externals/:id/refund",
-       "POST /finance/billing-overpayment-resolutions",
-       "GET /finance/billings/:id/overpayment",
-       "POST /finance/cashier-activities",
-       "GET /finance/cashier-activities/:id",
-       "POST /finance/cashier-activities/:id/confirm",
-       "GET /finance/cashier-activities/:id/counter-transactions",
-       "POST /finance/cashier/balance-adjustment",
-       "POST /finance/cashier/close",
-       "POST /finance/cashier/open",
-       "GET /finance/counter-activities/:id/transactions",
-       "GET /finance/counter-service-requests",
-       "GET /finance/counter-service-requests/:id",
-       "POST /finance/counter-service-requests/payment",
-       "POST /finance/counter-service-requests/payment/check-condition",
-       "POST /finance/counter-service-requests/payment/export",
-       "POST /finance/counter-service-requests/payment/pdf",
-       "POST /finance/counter-service-requests/receive",
-       "GET /finance/counter-transactions/:id/purchase-stock-document",
-       "GET /finance/finance-code-mappings",
-       "PUT /finance/finance-code-mappings",
-       "GET /finance/finance-code-options",
-       "GET /finance/finance-code-options/:id",
-       "GET /finance/finance-codes",
-       "GET /finance/finance-codes/:id",
-       "GET /finance/finance-document-payments/:id",
-       "PATCH /finance/finance-document-payments/:id/payment-method",
-       "GET /finance/finance-document-payments/export",
-       "GET /finance/finance-documents/:id",
-       "POST /finance/finance-documents/:id/cancel",
-       "POST /finance/finance-documents/payment-voucher",
-       "POST /finance/finance-documents/receipt",
-       "POST /finance/finance-journals/post-account",
-       "GET /finance/me/finance-documents/:id",
-       "GET /finance/me/member-accounts/:id",
-       "GET /finance/me/member-stock-dividend-years/:id",
-       "GET /finance/member-account-direct-debits/:id",
-       "POST /finance/member-account-initial-requests/:id/approve",
-       "POST /finance/member-account-initial-requests/juristic",
-       "GET /finance/member-accounts/:id",
-       "GET /finance/member-accounts/:id/close-condition",
-       "POST /finance/member-accounts/close-by-order",
-       "POST /finance/member-accounts/condition-logs/force-close/cancel",
-       "POST /finance/member-accounts/request-close",
-       "POST /finance/member-accounts/service-request-close",
-       "POST /finance/member-accounts/service-request-withdraw-fee",
-       "GET /finance/member-stock-dividend-years/:id",
-       "POST /finance/member-stock-dividend-years/:id/allocate",
-       "POST /finance/member-stock-request-meetings/:id/review",
-       "POST /finance/member-stock-request-meetings/bulk-approve",
-       "POST /finance/pos/counter-service-requests/payment-approve",
-       "POST /finance/pos/counter-service-requests/receive-approve",
-       "POST /finance/pos/deposit",
-       "POST /finance/pos/member-stock-dividend-year-allocates/:id/approve",
-       "POST /finance/pos/withdraw",
-       "POST /finance/tax-certificates",
-       "POST /finance/tax-certificates/calculate",
-       "GET /internal/finance/counter-service-requests/:id",
-       "POST /internal/finance/counter-service-requests/loan-disbursement",
-       "POST /internal/finance/counter-service-requests/payment",
-       "POST /internal/finance/counter-service-requests/receive",
-       "GET /internal/finance/finance-code-mappings",
-       "GET /internal/finance/finance-code-options/references",
-       "GET /internal/finance/finance-codes",
-       "GET /internal/finance/finance-codes/:id",
-       "GET /internal/finance/finance-documents/:id"
-      ],
-      "invalidate": [
-       "POST /finance/finance-code-options",
-       "PATCH /finance/finance-code-options/:id",
-       "DELETE /finance/finance-code-options/:id",
-       "POST /finance/finance-codes",
-       "PATCH /finance/finance-codes/:id",
-       "DELETE /finance/finance-codes/:id"
-      ]
+      "impact": "เร็วขึ้น: ~69 endpoint กลุ่มรับชำระ ลงบัญชี POS cashier และ member-accounts ลด query finance code/option หลายครั้งต่อคำขอ โดยเฉพาะ 14 endpoint ที่หาใน loop\nเสี่ยง: เป็นข้อมูลของ finance เองจึงลบ key ได้ทันที ค้างแค่ช่วง race สั้น ๆ ถ้ามีคนแก้ตารางด้วย SQL มือหรือ migration ต้องลบ key `finance:finance-code*` เอง ถ้าใช้ in-memory แทน Redis instance อื่นจะไม่รู้ว่าถูกลบ\nทดสอบ: แก้ finance code แล้วทำรายการรับชำระทันทีต้องได้ค่าใหม่, flow ที่ส่ง `TxOption` ยังอ่าน DB, entity ผ่าน JSON round-trip ครบ (`sql.Null*`, `DecimalNumber`), Redis ล่มยังทำรายการได้"
      },
      {
       "modules": [
@@ -1097,26 +543,25 @@
       ],
       "found": "`GetStocks` และ `GetLastStock` ถูกเรียก 34 จุด เป็น config หุ้น (ราคาต่อหุ้น เพดาน นโยบายซื้อ)",
       "how": "cache แถวล่าสุด แล้วลบ key ใน `CreateStocks`, `UpdateStocks`, `UpdateWithdrawLimits`, `UpdateStockMonthly` และ `DeleteStocks`",
-      "endpoints": [
-       "POST /admin/finance/pos/purchase-stock/check-condition",
-       "GET /finance/me/member-stocks/stats",
-       "POST /finance/member-stock-requests/check-condition",
-       "POST /finance/member-stock-requests/withdraw",
-       "POST /finance/pos/counter-service-requests/payment-approve",
-       "POST /finance/pos/counter-service-requests/receive-approve",
-       "POST /finance/pos/purchase-stock/check-condition",
-       "GET /finance/reports/member-stock-request-decrease/export",
-       "GET /finance/stock-special-projects",
-       "POST /finance/stock-special-projects",
-       "GET /finance/stocks/info",
-       "POST /internal/finance/check-stock-requirement",
-       "POST /public/finance/register/check-stock-requirement"
+      "changes": [
+       {
+        "at": "entities/entities-stocks.svc.go:149",
+        "what": "เพิ่ม method แบบ cached ของ `GetLastStock` อ่าน Redis key `finance:stocks:last` TTL 30 นาที\n`GetStocks` (:62) ใช้ `Limit(1)` ไม่มี `ORDER BY` จึงอาจได้คนละแถวกับ `GetLastStock` ถ้าตารางมีหลายแถว ให้ยืนยันว่ามีแถวเดียวก่อนใช้ key ร่วมกัน"
+       },
+       {
+        "at": "entities/entities-stocks.svc.go:45",
+        "what": "ลบ key หลังเขียนสำเร็จใน `UpdateStocks`, `CreateStocks` (:19), `DeleteStocks` (:113), `UpdateWithdrawLimits` (:127) และ `UpdateStockMonthly` (:137) ทุกตัวไม่อยู่ใน tx จึงลบใน entity ได้เลยและครอบทุก caller (`stocks/stocks-update.svc.go:27`, `stocks/stock-update-withdraw.svc.go:17`, `stocks/stock-update-monthly.svc.go:19`)"
+       },
+       {
+        "at": "member-stock-request/member-stock-request-check-condition.svc.go:24",
+        "what": "เปลี่ยน caller ฝั่ง API มาใช้ตัว cached: จุดนี้และ :65, `member-stock-request/member-check-stock-requirement-internal.svc.go:78`, `counter/counter-purchase-stock-check-condition.svc.go:140`, `member-stock/member-stock-stats-get-list.svc.go:92` และ `stocks/stock-info.svc.go:38`"
+       },
+       {
+        "at": "stock-dividend-configs/pre-process-job.svc.go:363",
+        "what": "job ปันผลและงาน batch อ่าน DB ตรงต่อไป ไม่เปลี่ยน: `stock-dividend-configs/*`, `billings/billings-calculate-batch.svc.go:67`, `member-account-direct-debits/member-account-direct-debits-automation.stock-monthly.svc.go:55` รวมถึง path เขียนใน `stocks/` ที่อ่านก่อนเขียน"
+       }
       ],
-      "invalidate": [
-       "PATCH /finance/stocks",
-       "PATCH /finance/stocks/monthly",
-       "PATCH /finance/stocks/withdraw"
-      ]
+      "impact": "เร็วขึ้น: 13 endpoint check-condition ซื้อหรือถอนหุ้น (POS, member-stock-requests, register public/internal), `GET /finance/stocks/info` และ stats ลด 1 query ต่อคำขอ ได้ผลไม่มากต่อคำขอแต่ถูกเรียกบ่อย\nเสี่ยง: ราคาต่อหุ้นและเพดานเป็นตัวเลขเงิน ถ้าลืมลบ key จะคิดเงินผิดจนหมด TTL ต้องใช้ Redis ไม่ใช่ in-memory เพื่อให้ลบได้ทุก instance\nทดสอบ: `PATCH /finance/stocks`, `/monthly`, `/withdraw` แล้ว check-condition ต้องได้ค่าใหม่ทันที, job ปันผลยังอ่าน DB"
      }
     ]
    },
@@ -1132,46 +577,29 @@
       ],
       "found": "`AccountChartsGetInfoRequest` 19 จุด (5 ใน loop) และ `AccountChartByIDs` 12 จุด ยิงไป account service\nเคยมี Redis cache 24 ชม. ใน `account-charts/account-charts-info.svc.go` แต่ถูก comment ทิ้งตั้งแต่ commit `3e7af6d2f` (2025-11-27) โดยไม่มีเหตุผลในโค้ด",
       "how": "ถามทีมก่อนว่าปิดเพราะอะไร ถ้าเพราะข้อมูลค้าง ให้ใช้ TTL สั้น 5 นาทีแทน 24 ชม.",
-      "upstream": [
-       "GET /internal/account/account-charts/:id",
-       "GET /internal/account/account-charts/by-ids"
-      ],
-      "hot": [
+      "changes": [
        {
-        "eps": [
-         "POST /finance/finance-journals/post-account",
-         "POST /finance/member-accounts/request-close",
-         "POST /finance/pos/counter-service-requests/payment-approve",
-         "POST /finance/pos/withdraw"
-        ],
-        "note": "หา account chart ต่อรายการ"
+        "at": "proxy/proxy-account-charts.svc.go:16",
+        "what": "ครอบ `AccountChartsGetInfoRequest` key `finance:account-chart:{id}` TTL 5 นาทีแทน 24 ชม. แบบเดิม เก็บเฉพาะ response ที่สำเร็จ ถามทีมก่อนว่าปิด cache ใน `3e7af6d2f` เพราะอะไร"
+       },
+       {
+        "at": "proxy/proxy-account-chart-by-ids.svc.go:53",
+        "what": "`AccountChartByIDs` อ่าน key รายตัวด้วย MGET ยิง by-ids เฉพาะ ID ที่ขาด แล้วเขียนกลับทีละ key\npost-account เรียกตัวนี้ที่ `finance-journals/finance-journals-post-account.helper.go:318` อีก 4 จุดในไฟล์เดียวกัน และ `finance-journals/finance-journals-post-account.svc.go:493`"
+       },
+       {
+        "at": "proxy/proxy-account-chartbybank-id.svc.go:16",
+        "what": "ห้าม cache `AccountChartsByBankIDGetInfoRequest` เพราะ `finance-banks/finance-banks-delete.svc.go:27` ใช้เช็คว่ายังมีผังบัญชีผูกกับบัญชีธนาคารก่อนลบ"
+       },
+       {
+        "at": "account-charts/account-charts-info.svc.go:24",
+        "what": "ลบโค้ด Redis ที่ comment ไว้ (:34-66) และ field `Redis` ที่ส่งเข้าที่ `modules.go:218`\n`InfoService` นี้ไม่มี caller (finance-code รับ `AccountChart` ไว้แต่ไม่เรียก) cache เดิมจึงไม่เคยครอบจุดที่เรียก proxy ตรง"
+       },
+       {
+        "at": "pos/pos-withdraw.svc.go:416",
+        "what": "loop ของ transfer (:403) และ cheque (:505) หา `GetFinanceCodeOptionByID` แล้วยิง `AccountChartsGetInfoRequest` ทีละรายการ ให้รวม option ID แล้วใช้ `GetFinanceCodeOptionByIDs` + `AccountChartByIDs` ครั้งเดียว\nจุดเดียวกันที่ `member-accounts/member-accounts-request-close.svc.go:384` และ `counter-service-request/counter-service-request-approve-payment.svc.go:568`"
        }
       ],
-      "endpoints": [
-       "POST /admin/finance/cashier/balance-adjustment",
-       "POST /finance/billing-externals/:id/refund",
-       "POST /finance/billing-overpayment-resolutions",
-       "POST /finance/cashier-activities",
-       "POST /finance/cashier/balance-adjustment",
-       "POST /finance/cashier/close",
-       "POST /finance/cashier/open",
-       "DELETE /finance/finance-banks/:id",
-       "GET /finance/finance-code-options",
-       "POST /finance/finance-code-options",
-       "GET /finance/finance-code-options/:id",
-       "PATCH /finance/finance-code-options/:id",
-       "PATCH /finance/finance-document-payments/:id/payment-method",
-       "POST /finance/finance-documents/payment-voucher",
-       "POST /finance/finance-documents/receipt",
-       "POST /finance/finance-journals/post-account",
-       "POST /finance/member-account-initial-requests/:id/approve",
-       "POST /finance/member-account-initial-requests/juristic",
-       "POST /finance/member-accounts/request-close",
-       "POST /finance/pos/counter-service-requests/payment-approve",
-       "POST /finance/pos/counter-service-requests/receive-approve",
-       "POST /finance/pos/deposit",
-       "POST /finance/pos/withdraw"
-      ]
+      "impact": "เร็วขึ้น: ~23 endpoint กลุ่ม POS deposit/withdraw, request-close, payment/receive approve, post-account, receipt และ payment-voucher ลด HTTP ไป account service โดยเฉพาะ 4 endpoint ที่หาใน loop\nเสี่ยง: account แก้รหัส ชื่อ หรือ `finance_bank_id` ของผังบัญชี finance จะลงบัญชีด้วยค่าเก่าได้ถึง 5 นาที และ journal ที่ลงแล้วแก้ย้อนยาก ถ้ารับไม่ได้ให้ทำแค่ batch ไม่ทำ cache\nทีมอื่น: คุยกับทีม account ว่าแก้ผังบัญชีบ่อยแค่ไหน ถ้าต้องเห็นทันทีให้ account ส่ง event\nทดสอบ: post-account หลังแก้ผังบัญชี, ลบ finance bank ที่ผูกผังบัญชีต้องยังถูกปฏิเสธ"
      },
      {
       "modules": [
@@ -1180,73 +608,21 @@
       ],
       "found": "`EmployeeHRMGetInfoRequest` 57 จุด ส่วนใหญ่ใช้หาผู้ทำรายการ 1 ครั้งต่อคำขอ มี 2 จุดที่เรียกใน loop (`counter-activities/counter-activities-list.svc.go:82`, `member-stock-transactions/member-stock-transactions-list.svc.go:154`)",
       "how": "TTL สั้น 1–5 นาที และเปลี่ยน 2 list นั้นไปใช้ batch `EmployeeGetIDsInfosRequest`",
-      "upstream": [
-       "GET /internal/hrm/employees/:id"
-      ],
-      "hot": [
+      "changes": [
        {
-        "eps": [
-         "GET /finance/counter-activities",
-         "GET /finance/me/member-stock-transactions",
-         "GET /finance/member-stock-transactions"
-        ],
-        "note": "หาพนักงานต่อแถว"
+        "at": "proxy/proxy-employee.svc.go:55",
+        "what": "ครอบ `EmployeeHRMGetInfoRequest` key `finance:hrm-employee:{id}` TTL 1–5 นาที ไม่เก็บ `ErrEmployeeNotFound` หรือ error อื่น request ไม่ส่ง token ต่อคน จึงใช้ key ตาม ID ได้"
+       },
+       {
+        "at": "counter-activities/counter-activities-list.svc.go:82",
+        "what": "รวม `EmployeeID` ก่อน loop (:78) แล้วเรียก `EmployeeGetIDsInfosRequest` (`proxy/proxy-employee-get-by-ids.svc.go:39`) ครั้งเดียว คงพฤติกรรมเดิม: พนักงานที่หาไม่เจอใส่แค่ ID ไม่ทำทั้งหน้าล้ม"
+       },
+       {
+        "at": "member-stock-transactions/member-stock-transactions-list.svc.go:154",
+        "what": "เปลี่ยนเป็น batch แบบเดียวกัน และ `GetFinanceDocumentByID` ต่อแถวที่ :137 ให้ใช้ `GetFinanceDocumentByIDs` (`entities/entities-finance-document.svc.go:150`) ก่อน loop\nตอนนี้หาพนักงานไม่เจอคืน `i18n.ErrEmployeeNotFound` ทั้งหน้า ต้องตัดสินใจว่าจะคงไว้หรือทำแบบ counter-activities"
        }
       ],
-      "endpoints": [
-       "POST /admin/finance/counters/:id/close",
-       "GET /finance/cash-transfer-requests/:id",
-       "POST /finance/cashier-activities",
-       "GET /finance/cashier-activities/:id",
-       "GET /finance/cashier/:date/cash-and-cheque-summary/pdf",
-       "GET /finance/cashier/:date/report-cash-petty-summary",
-       "GET /finance/cashier/balance",
-       "POST /finance/cashier/close",
-       "GET /finance/cashier/info",
-       "POST /finance/cashier/open",
-       "GET /finance/counter-activities",
-       "GET /finance/counter-activities/:id",
-       "GET /finance/counter-activities/:id/report-cash-petty-summary",
-       "GET /finance/counter-service-requests/:id",
-       "POST /finance/counter-service-requests/payment",
-       "POST /finance/counter-service-requests/receive",
-       "GET /finance/counters/:id",
-       "POST /finance/counters/:id/close",
-       "POST /finance/counters/:id/open",
-       "GET /finance/finance-documents/:id",
-       "GET /finance/me/finance-documents/:id",
-       "GET /finance/me/member-accounts/:id",
-       "GET /finance/me/member-stock-transactions",
-       "GET /finance/member-account-books/member-account/:member_account_id",
-       "GET /finance/member-account-books/member-account/:member_account_id/history/:audit_id",
-       "GET /finance/member-account-direct-debits/:id",
-       "POST /finance/member-account-initial-requests/:id/approve",
-       "GET /finance/member-accounts/:id",
-       "GET /finance/member-stock-books/member/:member_id",
-       "GET /finance/member-stock-books/member/:member_id/history/:audit_id",
-       "GET /finance/member-stock-requests/:id/history/:audit_id",
-       "GET /finance/member-stock-transactions",
-       "GET /finance/reports/counter-payment-receive/:id",
-       "GET /finance/reports/vault-open-close-record/pdf",
-       "PATCH /finance/statement-matchings/:id/status",
-       "POST /finance/statement-matchings/bulk-pending-review",
-       "POST /finance/statement-matchings/matching",
-       "GET /finance/vault-assets",
-       "POST /finance/vault-assets",
-       "GET /finance/vault-cash-transactions",
-       "GET /finance/vault-cash-transactions/:id",
-       "GET /finance/vault-item-transactions/:id",
-       "GET /finance/vault-items",
-       "GET /finance/vault-transactions",
-       "GET /finance/vaults",
-       "GET /finance/vaults/:id",
-       "GET /finance/vaults/:id/cash-balance",
-       "GET /internal/finance/counter-service-requests/:id",
-       "POST /internal/finance/counter-service-requests/loan-disbursement",
-       "POST /internal/finance/counter-service-requests/payment",
-       "POST /internal/finance/counter-service-requests/receive",
-       "GET /internal/finance/finance-documents/:id"
-      ]
+      "impact": "เร็วขึ้น: 3 list (`counter-activities`, `member-stock-transactions` ทั้งฝั่งพนักงานและ me) จาก HTTP ต่อพนักงานเหลือ 1 ครั้ง ส่วน ~50 endpoint ที่หาผู้ทำรายการครั้งเดียว (cashier, counters, vault, finance-documents, statement-matchings) ลด 1 HTTP ไป HRM เมื่อ cache อุ่น\nเสี่ยง: HRM แก้ชื่อ ตำแหน่ง หรือหน่วยงาน เอกสารที่พิมพ์ภายใน TTL จะมีค่าเก่า พนักงานที่ถูกลบใน HRM ยังผ่านการเช็คว่ามีอยู่ (เช่น `cashier-activities/cashier-activities-create.svc.go:51`) จนหมด TTL\nทดสอบ: list ที่มีพนักงานหาไม่เจอ, batch คืนไม่ครบ, HRM ล่มขณะ cache อุ่น"
      },
      {
       "modules": [
@@ -1255,15 +631,21 @@
       ],
       "found": "`SystemConfigInfo` ถูกเรียกตอนสร้าง PDF 6 จุด เช่น หนังสือรับรองหักภาษีและใบแจ้งหนี้",
       "how": "TTL 5–15 นาที",
-      "upstream": [
-       "GET /internal/member/system/system-config"
+      "changes": [
+       {
+        "at": "proxy/proxy-system-config-info.svc.go:12",
+        "what": "ครอบ `SystemConfigInfo` key `finance:system-config` TTL 5 นาที เก็บเฉพาะ response ที่สำเร็จ PDF ที่ `pos/pos-interest-tax-pdf.svc.go:154`, `report/report-interest-tax-pdf.svc.go:148`, `report/account-transaction-summary-pdf.svc.go:99` ใช้ได้เลยไม่ต้องแก้"
+       },
+       {
+        "at": "billings/billings-pdf.svc.go:184",
+        "what": "ใบแจ้งหนี้ดาวน์โหลดโลโก้จาก `LogoXlFileID.Url` ซึ่ง member ขอ presigned URL จาก storage (`system-config/system-config-info-internal.svc.go:137` ใน repo `mcop-service-member`) ถ้า URL หมดอายุ `billingsPDFLogo` (:262) คืนค่าว่างเงียบ ๆ PDF จะไม่มีโลโก้\nTTL ต้องสั้นกว่าอายุ URL หรือ cache เฉพาะ field ข้อความแล้วขอ URL ใหม่ทุกครั้ง"
+       },
+       {
+        "at": "interest-tax/interest-tax-create.svc.go:77",
+        "what": "snapshot ชื่อ เลขผู้เสียภาษี และที่อยู่สหกรณ์ลงใบรับรองหักภาษีที่บันทึกถาวร จุดนี้และ `resolvePayer` (`withholding-certificate/withholding-certificate.issuer.go:315`) ควรอ่านแบบไม่ผ่าน cache (เพิ่ม method หรือ option bypass)"
+       }
       ],
-      "endpoints": [
-       "GET /finance/pos/interest-tax/pdf",
-       "GET /finance/reports/account-transaction-summary/pdf",
-       "GET /finance/reports/interest-tax/pdf",
-       "POST /finance/tax-certificates"
-      ]
+      "impact": "เร็วขึ้น: 4 endpoint PDF (interest-tax pdf ทั้ง POS และ report, account-transaction-summary pdf) และ billing pdf ลด 1 HTTP ต่อไฟล์ ผลไม่มากเพราะเรียกครั้งเดียวต่อคำขอ แต่ member ต้องขอ presigned URL จาก storage 3 ไฟล์ทุกครั้ง\nเสี่ยง: สหกรณ์แก้ชื่อ ที่อยู่ หรือเลขผู้เสียภาษี PDF ที่ออกภายใน TTL ใช้ค่าเก่า โลโก้หายถ้า TTL ยาวกว่าอายุ URL\nทดสอบ: billing PDF ตอน key ใกล้หมดอายุยังมีโลโก้, ออกใบรับรองหักภาษีหลังแก้ system config ต้องได้ค่าใหม่"
      },
      {
       "modules": [
@@ -1276,145 +658,41 @@
       ],
       "found": "config ของ finance เอง `accounts` ถูกเรียก 72 จุด (11 ใน loop) และ `finance-banks` 48 จุด (6 ใน loop)",
       "how": "ลบ key เมื่อเขียน `accounts` มีอัตราดอกเบี้ย โบนัส และค่าปรับติดมาด้วย ห้ามใช้ cache ใน job คำนวณดอกเบี้ยและปันผล ให้อ่าน DB ตรง\n`finance-banks` ให้ cache เฉพาะข้อมูลบัญชี ไม่รวมยอดคงเหลือ",
-      "hot": [
+      "changes": [
        {
-        "eps": [
-         "GET /finance/account-project-periods/:id/accounts",
-         "POST /finance/accounts",
-         "PATCH /finance/accounts/:account_id",
-         "POST /finance/billing-overpayment-resolutions",
-         "GET /finance/finance-documents/:id",
-         "GET /finance/me/finance-documents/:id",
-         "GET /finance/member-account-direct-debits/:id",
-         "GET /finance/member-account-initial-requests",
-         "POST /finance/pos/counter-service-requests/payment-approve",
-         "GET /internal/finance/finance-documents/:id",
-         "GET /internal/finance/member-accounts/:member_id"
-        ],
-        "note": "หาบัญชีธนาคารหรือประเภทบัญชีต่อรายการ"
+        "at": "entities/entities-finance-configs.svc.go:138",
+        "what": "`GetLastFinanceConfig` อ่าน Redis key `finance:finance-config:last` ถูกเรียกทุก flow เงินสดผ่าน `LoadCashRoundingPolicy` (`entities/ent/cash-rounding-policy.go:39`) ใน POS deposit/withdraw, receipt, payment-voucher และ receive-approve"
+       },
+       {
+        "at": "finance-configs/finance-config-update.svc.go:33",
+        "what": "ลบ key หลังเขียนใน `UpdateFinanceConfigService` (ใช้ทั้ง account-book และ stock-book), `UpdateCashRoundingService` (`finance-configs/finance-config-cash-rounding-update.svc.go:12`) และ `UpdateAccountInterestPayoutTimeService` (`finance-configs/finance-config-account-interest-payout-update.svc.go:17`)"
+       },
+       {
+        "at": "entities/entities-finance-banks.svc.go:176",
+        "what": "cache `GetFinanceBankByID` และ `GetFinanceBankByIDs` (:292) key `finance:finance-bank:{id}` เฉพาะแถว `finance_banks` ที่ไม่มียอดเงิน\nห้ามแตะ `ListFinanceBankBalanceSummaryByBankIDs` (:305), `ListFinanceBankBalanceSummaryByBankID` (:349) และ `FinanceBankBalanceSummary` (:391) ที่คำนวณยอดจาก `finance_bank_transactions`"
+       },
+       {
+        "at": "finance-banks/finance-banks-update-data-svc.go:20",
+        "what": "ลบ key หลังเขียนใน `FinanceBankUpdateDataSvc`, `UpdateService` (`finance-banks/finance-banks-update-status.svc.go:21`) และ `DeleteService` (`finance-banks/finance-banks-delete.svc.go:15`) ส่วน `CreateService` (`finance-banks/finance-banks-create.svc.go:23`) ไม่ต้องลบถ้าไม่ cache ผลที่หาไม่เจอ"
+       },
+       {
+        "at": "entities/entities-account.svc.go:26",
+        "what": "เพิ่ม method แบบ cached แยกจาก `GetAccountByID` และ `GetAccountByIDs` (:320) แล้วเปลี่ยนเฉพาะ caller ฝั่ง API อ่าน อย่าใส่ cache ในตัวเดิม\nเพราะ job ดอกเบี้ย ปันผล และ payout (`member-account-payout-interests/member-account-payout-interests.payout-automation.svc.go:537`, `accounts/account-calculate-account-interest.main.svc.go:48`, `member-account-direct-debits/member-account-direct-debits-automation.job.svc.go:103`) และ validator `accounts/accounts-update.svc.validator.go:82` ต้องอ่าน DB ตรง"
+       },
+       {
+        "at": "accounts/accounts-update.svc.go:20",
+        "what": "ลบ key หลัง tx commit ใน `AccountUpdateService` (แก้ทั้ง `accounts` และ interest, bonus, penalty, member-class), `AccountUpdateEnableService` (`accounts/accounts-update-enable.svc.go:12`) และ `AccountDeleteService` (`accounts/accounts-delete.svc.go:11`)\nendpoint ของ accounts ยังไม่อยู่ในรายการ invalidate ของ report นี้"
+       },
+       {
+        "at": "account-project-periods/account-project-periods-accounts.svc.go:65",
+        "what": "loop เรียก `GetAccountByID` ทีละบัญชี ให้ใช้ `GetAccountByIDs` ครั้งเดียว จุดเดียวกันที่ `member-account-initial-requests/member-account-initial-requests-list.svc.go:110` (`GetAccountByIDV2`), `member-accounts/member-accounts-info-internal.svc.go:49` และ `finance-documents/finance-document-info.svc.go:753` (`GetFinanceBankByID` ต่อ payment)"
+       },
+       {
+        "at": "entities/entities-vault-asset-type.svc.go:17",
+        "what": "vault-asset-types (`GetVaultAssetsTypeByID`, `GetVaultAssetTypesByIds` :118) และ closure reasons (`entities/entities-member-account-closure-reasons.svc.go:80`, :17) มี caller แค่ 4–5 จุด ทำทีหลังได้ ถ้าทำให้ลบ key ใน create, update, update-status และ delete ของ `vault-asset-types/` และ `member-account-closure-reasons/`"
        }
       ],
-      "endpoints": [
-       "POST /admin/finance/pos/interest-payout",
-       "GET /finance/account-project-periods/:id/accounts",
-       "GET /finance/accounts",
-       "POST /finance/accounts",
-       "GET /finance/accounts/:account_id",
-       "PATCH /finance/accounts/:account_id",
-       "POST /finance/accounts/check-initial-condition",
-       "POST /finance/billing-externals/:id/refund",
-       "POST /finance/billing-overpayment-resolutions",
-       "GET /finance/billings/:id/overpayment",
-       "POST /finance/calculate-account-interest",
-       "GET /finance/cashier-activities/:id",
-       "GET /finance/cashier-activities/:id/counter-transactions",
-       "GET /finance/cashier/:date/cash-and-cheque-summary/pdf",
-       "GET /finance/counter-service-requests/:id",
-       "GET /finance/finance-banks",
-       "GET /finance/finance-banks/:id",
-       "GET /finance/finance-banks/summary",
-       "GET /finance/finance-code-options/:id",
-       "GET /finance/finance-configs/account-book",
-       "GET /finance/finance-configs/account-interest-payout",
-       "GET /finance/finance-configs/cash-rounding",
-       "GET /finance/finance-configs/stock-book",
-       "GET /finance/finance-document-payments",
-       "GET /finance/finance-document-payments/:id",
-       "PATCH /finance/finance-document-payments/:id/payment-method",
-       "GET /finance/finance-document-payments/cheque/pdf",
-       "GET /finance/finance-document-payments/export",
-       "GET /finance/finance-document-payments/transfer/pdf",
-       "GET /finance/finance-document-payments/voucher-transfer-external",
-       "GET /finance/finance-document-payments/voucher-transfer-external/export",
-       "GET /finance/finance-documents/:id",
-       "POST /finance/finance-documents/:id/cancel",
-       "POST /finance/finance-documents/payment-voucher",
-       "GET /finance/finance-journals/:id/items",
-       "POST /finance/finance-journals/post-account",
-       "GET /finance/me/finance-documents/:id",
-       "GET /finance/me/member-accounts",
-       "GET /finance/me/member-accounts/:id",
-       "POST /finance/me/member-accounts/:id/statement-request",
-       "GET /finance/member-account-books/member-account/:member_account_id",
-       "POST /finance/member-account-books/print",
-       "GET /finance/member-account-closure-reasons",
-       "GET /finance/member-account-closure-reasons/:id",
-       "POST /finance/member-account-direct-debits",
-       "GET /finance/member-account-direct-debits/:id",
-       "GET /finance/member-account-initial-requests",
-       "GET /finance/member-account-initial-requests/:id",
-       "POST /finance/member-account-initial-requests/:id/approve",
-       "POST /finance/member-account-initial-requests/juristic",
-       "GET /finance/member-accounts",
-       "GET /finance/member-accounts/:id",
-       "GET /finance/member-accounts/:id/close-condition",
-       "PATCH /finance/member-accounts/:id/interest",
-       "POST /finance/member-accounts/close-by-order",
-       "GET /finance/member-accounts/condition-logs/force-close",
-       "POST /finance/member-accounts/request-close",
-       "POST /finance/member-accounts/service-request-close",
-       "POST /finance/member-stock-books/print",
-       "POST /finance/member-stock-books/print-new-book",
-       "GET /finance/member-stock-requests/:id",
-       "POST /finance/pos/counter-service-requests/payment-approve",
-       "POST /finance/pos/counter-service-requests/receive-approve",
-       "POST /finance/pos/deposit",
-       "POST /finance/pos/deposit/check-condition",
-       "GET /finance/pos/interest-payout/pending-payout",
-       "GET /finance/pos/interest-payout/pending-payout/details",
-       "POST /finance/pos/withdraw",
-       "POST /finance/pos/withdraw/check-condition",
-       "GET /finance/reports/account-daily-deposit-withdraw/export",
-       "GET /finance/reports/account-interest-payout-fixed-deposit",
-       "GET /finance/reports/account-interest-payout-fixed-deposit/export",
-       "GET /finance/reports/account-interest-payout-fixed-deposit/pdf",
-       "GET /finance/reports/account-interest-payout-method",
-       "GET /finance/reports/account-interest-payout-method/export",
-       "GET /finance/reports/account-next-interest-payout",
-       "GET /finance/reports/account-top-deposit/export",
-       "GET /finance/reports/account-transaction-summary/account/:account_id",
-       "GET /finance/reports/estimate-interest-payout",
-       "GET /finance/reports/estimate-interest-payout/pdf",
-       "GET /finance/reports/finance-bank-balance/bank/:bank_id",
-       "GET /finance/reports/finance-bank-balance/pdf",
-       "GET /finance/reports/vault-open-close-record/pdf",
-       "GET /finance/statement-matchings/:id",
-       "POST /finance/statement-matchings/check-delete-condition",
-       "GET /finance/statement-matchings/completed/pdf",
-       "POST /finance/statement-matchings/matching",
-       "GET /finance/statement-matchings/pending-review/pdf",
-       "GET /finance/vault-asset-types",
-       "GET /finance/vault-asset-types/:id",
-       "GET /finance/vault-assets",
-       "POST /finance/vault-assets",
-       "GET /finance/vault-item-transactions",
-       "GET /finance/vault-item-transactions/:id",
-       "GET /finance/vaults/:id/items/:item_id",
-       "GET /internal/finance/counter-service-requests/:id",
-       "POST /internal/finance/counter-service-requests/loan-disbursement",
-       "GET /internal/finance/finance-banks",
-       "GET /internal/finance/finance-banks/:id",
-       "GET /internal/finance/finance-documents/:id",
-       "GET /internal/finance/member-accounts/:member_id"
-      ],
-      "invalidate": [
-       "PATCH /admin/finance/finance-configs/account-interest-payout",
-       "POST /finance/finance-banks",
-       "PATCH /finance/finance-banks/:id",
-       "DELETE /finance/finance-banks/:id",
-       "PATCH /finance/finance-banks/:id/toggle-enable",
-       "PATCH /finance/finance-configs/account-book",
-       "PATCH /finance/finance-configs/cash-rounding",
-       "PATCH /finance/finance-configs/stock-book",
-       "POST /finance/member-account-closure-reasons",
-       "PATCH /finance/member-account-closure-reasons/:id",
-       "DELETE /finance/member-account-closure-reasons/:id",
-       "PATCH /finance/member-account-closure-reasons/:id/toggle-enable",
-       "POST /finance/vault-asset-types",
-       "PATCH /finance/vault-asset-types/:id",
-       "DELETE /finance/vault-asset-types/:id",
-       "PATCH /finance/vault-asset-types/:id/toggle-enable"
-      ]
+      "impact": "เร็วขึ้น: ~101 endpoint ที่อ่านประเภทบัญชีเงินฝาก บัญชีธนาคารของสหกรณ์ หรือ config เช่น POS, member-accounts, finance-documents, statement-matchings และ report ดอกเบี้ย (รวม `account-interest-payout-method`) โดย `GetLastFinanceConfig` หายไปจากทุก flow เงินสด\nเสี่ยง: `accounts` มีอัตราดอกเบี้ย โบนัส และค่าปรับ ถ้าลืมลบ key จะคำนวณเงินผิด ต้องใช้ Redis ให้ลบได้ทุก instance และให้ job คำนวณอ่าน DB ตรง ยอดคงเหลือของ finance bank ห้าม cache\nทดสอบ: แก้ account หรือ cash-rounding แล้วทำรายการ POS ทันทีต้องได้ค่าใหม่, job ดอกเบี้ยยังอ่าน DB, list ที่เปลี่ยนเป็น batch ได้ผลเท่าเดิม"
      }
     ]
    },

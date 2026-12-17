@@ -17,6 +17,9 @@
   <label for="url">URL ของ backend (เว้นว่าง = ใช้ PDF จำลอง)</label>
   <input id="url" placeholder="http://localhost:8080/report.pdf">
 
+  <label for="pages">จำนวนหน้า PDF จำลอง</label>
+  <input id="pages" type="number" min="1" value="1">
+
   <label for="token">Bearer token (ถ้ามี)</label>
   <input id="token" type="password">
 
@@ -27,35 +30,47 @@
 <script>
 const $ = (id) => document.getElementById(id);
 
-// จำลอง binary ที่ backend ส่งมา
-function mockPdf() {
-  const content = 'BT /F1 24 Tf 72 770 Td (Hello PDF from mock backend) Tj ET';
+// จำลอง binary ที่ backend ส่งมา: แต่ละหน้าเต็มไปด้วย text 64 บรรทัด
+function mockPdf(pages = 1) {
+  const lorem = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore';
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
-    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+    null, // Pages: เติมหลังรู้ kids
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
   ];
+  const kids = [];
+  for (let p = 1; p <= pages; p++) {
+    const lines = Array.from({ length: 64 }, (_, i) => `(${p}.${i + 1} ${lorem}) Tj T*`);
+    const content = `BT /F1 9 Tf 12 TL 36 806 Td\n${lines.join('\n')}\nET`;
+    kids.push(`${objects.length + 1} 0 R`);
+    objects.push(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ${objects.length + 2} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`,
+      `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+    );
+  }
+  objects[1] = `<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${pages} >>`;
 
-  let pdf = '%PDF-1.4\n';
+  // ต่อเป็น Blob parts แทน string ก้อนใหญ่ก้อนเดียว; ทุก part เป็น ASCII ดังนั้น length = byte
+  const parts = ['%PDF-1.4\n'];
+  let size = parts[0].length;
   const offsets = objects.map((body, i) => {
-    const offset = pdf.length;
-    pdf += `${i + 1} 0 obj\n${body}\nendobj\n`;
-    return offset;
+    const obj = `${i + 1} 0 obj\n${body}\nendobj\n`;
+    parts.push(obj);
+    size += obj.length;
+    return size - obj.length;
   });
+  parts.push(
+    `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`,
+    offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join(''),
+    `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${size}\n%%EOF`,
+  );
 
-  const xref = pdf.length;
-  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
-  pdf += offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('');
-  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
-
-  return new TextEncoder().encode(pdf).buffer;
+  return new Blob(parts, { type: 'application/pdf' });
 }
 
 async function getPdfBlob() {
   const url = $('url').value.trim();
-  if (!url) return new Blob([mockPdf()], { type: 'application/pdf' });
+  if (!url) return mockPdf(Math.max(1, Math.floor(Number($('pages').value)) || 1));
 
   const token = $('token').value.trim();
   const res = await fetch(url, {

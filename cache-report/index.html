@@ -41,26 +41,15 @@
   .lbl { display:none; font-size:12px; color:var(--muted); font-weight:600; }
   .mods { display:flex; flex-wrap:wrap; gap:4px; align-content:start; }
   .mods code { font-size:12.5px; }
-  /* endpoint: 1 บรรทัดต่อ 1 ตัว · method เป็นตัวอักษรสีความกว้างคงที่ให้ path ตรงแนว · แบ่งกลุ่มตาม route group (api / me / public / internal / admin) */
-  .more { grid-column:1 / -1; display:grid; gap:14px; padding-top:12px; border-top:1px dashed var(--line); }
-  .lbl2 { font-size:12px; color:var(--muted); font-weight:600; }
-  .hot { display:grid; gap:6px; }
-  .hot p { font-size:13px; color:var(--muted); }
-  .eg { display:grid; gap:2px; }
-  .eg-h { display:flex; gap:6px; font:600 11px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); padding:8px 8px 4px; }
-  .eg-h span { color:var(--line); }
-  .eg-h b { font-weight:400; }
-  .eps { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,26rem),1fr)); column-gap:24px; }
-  .eps li { display:flex; align-items:baseline; gap:10px; min-width:0; padding:3px 8px; border-radius:6px; }
-  .eps li:hover { background:var(--chip); }
-  .eps code { background:none; padding:0; font-size:12.5px; color:var(--fg); }
-  .eps i { font-style:normal; color:var(--accent); } /* path param เช่น :id */
-  .m { flex:none; width:3.6rem; font:700 11px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:.03em; }
-  .GET{color:#6cb2ff} .POST{color:#4fd67c} .PUT{color:#f2b544} .PATCH{color:#f2b544} .DELETE{color:#ff7a8c}
-  details { border-radius:8px; background:rgb(255 255 255 / .02); }
-  details > summary { cursor:pointer; padding:6px 8px; font-size:13px; color:var(--muted); font-weight:600; border-radius:8px; }
-  details > summary:hover { color:var(--fg); }
-  details[open] { padding-bottom:6px; }
+  /* ใต้แต่ละแถว: ผลกระทบ (label: ข้อความ) แล้วจุดที่ต้องแก้แบบพับไว้ */
+  .row > .more { grid-column:1 / -1; display:grid; gap:10px; padding-top:12px; border-top:1px dashed var(--line); font-size:14px; }
+  .imp { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:4px 14px; margin:0; }
+  .imp dt { font-size:12px; font-weight:600; color:var(--muted); padding-top:2px; }
+  .imp dd { margin:0; }
+  .more summary { cursor:pointer; width:fit-content; font-size:13px; font-weight:600; color:var(--accent); }
+  .chg { margin:10px 0 0; padding-left:1.4em; display:grid; gap:12px; }
+  .chg > li > code { display:block; width:fit-content; margin-bottom:4px; font-size:12.5px; }
+  .chg ul { margin:0; padding-left:1.1em; display:grid; gap:2px; }
   .notes { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr)); }
   .note { display:grid; gap:6px; align-content:start; font-size:14px; }
   .note b { color:var(--fg); }
@@ -88,27 +77,16 @@ const paras = (s) => String(s ?? '').split('\n').map((p) => `<p>${fmt(p)}</p>`).
 const store = { get() { try { return localStorage.getItem('cache-report.svc'); } catch { return null; } },
                 set(v) { try { localStorage.setItem('cache-report.svc', v); } catch {} } };
 
-// endpoint = "METHOD /path" ต่อจาก /api/{version}
-const SCOPES = [['api', null], ['me', /^\/[\w-]+\/me(\/|$)/], ['public', /^\/public\//], ['internal', /^\/internal\//], ['admin', /^\/admin\//]];
-const scope = (p) => (SCOPES.find(([, re]) => re?.test(p)) ?? SCOPES[0])[0];
-const ep = (e) => {
-  const [m, p] = e.split(' ');
-  return `<li><b class="m ${esc(m)}">${esc(m)}</b><code>${esc(p).replace(/(:[\w-]+)/g, '<i>$1</i>')}</code></li>`;
-};
-function eps(list) {
-  const groups = SCOPES.map(([s]) => [s, list.filter((e) => scope(e.split(' ')[1]) === s)]).filter(([, l]) => l.length);
-  return groups.map(([s, l]) => `<div class="eg">${groups.length > 1 ? `<div class="eg-h">${s}<span>·</span><b>${l.length}</b></div>` : ''}<ul class="eps">${l.map(ep).join('')}</ul></div>`).join('');
-}
-const fold = (title, list) => list?.length ? `<details><summary>${title} · ${list.length}</summary>${eps(list)}</details>` : '';
+// impact = บรรทัดละ "label: ข้อความ" (เร็วขึ้น / เสี่ยง / ทีมอื่น / ทดสอบ)
+// changes = [{at: "path/file.go:123", what}] · what แบ่งงานย่อยด้วยขึ้นบรรทัดหรือ " · "
 function more(r) {
-  const hot = (r.hot ?? []).filter((h) => h.eps.length);
-  const html = [
-    r.upstream?.length ? `<div class="hot"><span class="lbl2">ต้นทางที่ cache (service อื่น)</span>${eps(r.upstream)}</div>` : '',
-    hot.length ? `<div class="hot"><span class="lbl2">endpoint ที่ได้ผลมากสุด</span>${hot.map((h) => `<p>${fmt(h.note)}</p>${eps(h.eps)}`).join('')}</div>` : '',
-    fold('endpoint ที่อ่านข้อมูลนี้', r.endpoints),
-    fold('ลบ key ที่ endpoint', r.invalidate),
-  ].join('');
-  return html ? `<div class="more">${html}</div>` : '';
+  const imp = r.impact ? `<dl class="imp">${r.impact.split('\n').filter(Boolean).map((l) => {
+    const [, k, v] = l.match(/^([^:`]{1,14}):\s*(.*)$/) ?? [, '', l];
+    return `<dt>${esc(k)}</dt><dd>${fmt(v)}</dd>`;
+  }).join('')}</dl>` : '';
+  const chg = r.changes?.length ? `<details><summary>จุดที่ต้องแก้ · ${r.changes.length} จุด</summary><ol class="chg">${r.changes.map((c) =>
+    `<li><code>${esc(c.at)}</code><ul>${c.what.split(/\n| · /).map((w) => `<li>${fmt(w)}</li>`).join('')}</ul></li>`).join('')}</ol></details>` : '';
+  return imp || chg ? `<div class="more">${imp}${chg}</div>` : '';
 }
 
 function group(g) {
