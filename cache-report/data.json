@@ -3,14 +3,14 @@
   "service": "mcop-service-member",
   "branch": "develop",
   "commit": "4ac17d74",
-  "date": "2026-12-17",
-  "summary": "สิ่งที่ควร cache ส่วนใหญ่คือ master data ใน entity layer กับ token ของ Keycloak ส่วนข้อมูลสมาชิก ธุรกรรม และการเงินไม่ควร cache",
-  "note": "call sites นับเฉพาะนอก `app/modules/entities` และไม่รวม test · path อ้างจาก `app/modules/` ยกเว้นที่ขึ้นต้นด้วย `routes/` หรือ `internal/`",
+  "date": "2026-12-18",
+  "summary": "master data ทั้งหมดของ service นี้ยังไม่มี cache ทุก lookup อ่าน DB ตรง และหลายหน้าเรียก by-ID ใน loop จนเกิด N+1 ควรเริ่มจากข้อมูลที่อยู่และ lookup ส่วนบุคคลที่ถูกเรียกมากที่สุด",
+  "note": "ครอบคลุมเฉพาะ master data ใน `app/modules/entities` ไม่รวมข้อมูลสมาชิก ธุรกรรม Keycloak และ HRM · call sites นับเฉพาะนอก `app/modules/entities` และไม่รวม test · path อ้างจาก `app/modules/` ยกเว้นที่ขึ้นต้นด้วย `routes/` หรือ `internal/` · endpoint หาจาก call graph ของ handler ถึง entity method ของแต่ละแถว และตัด `/api/{version}` ออกจาก path",
   "groups": [
    {
     "level": "p1",
     "title": "ควรทำก่อน",
-    "desc": "อ่านบ่อยมาก เขียนน้อย และหลายจุดเกิด N+1 query หรือยิง HTTP ซ้ำโดยไม่จำเป็น",
+    "desc": "ถูกเรียก by-ID มากที่สุด แอดมินแก้นาน ๆ ครั้ง และหลายหน้าเรียกใน loop จนเกิด N+1",
     "rows": [
      {
       "modules": [
@@ -55,7 +55,143 @@
         "what": "loop ใน `ListService` ยิง by-ID ทีละ id (prefix :80, province :89, district :98, sub-district :106, zipcode :115, relationship :123, gender :132) ให้รวม ID แล้วเรียก batch getter ครั้งเดียวแบบ `member-relate-persons/member-relate-persons-list.svc.go:122`"
        }
       ],
-      "impact": "เร็วขึ้น: หน้า register info (member และ public), register history, member info ที่แสดงที่อยู่ (address, beneficiary, board, relate-person, education, employment), dropdown ที่อยู่ และ internal by-IDs ที่ service อื่นเรียก รวม ~82 endpoint\nข้อมูลค้าง: ลบ key ทุก write จึงไม่ค้าง ถ้าหลุดสักจุดจะค้างไม่เกิน TTL 1 ชม. · Redis ล่มทั้งตอน start และระหว่างรัน ระบบกลับไปอ่าน DB ตามเดิม\nทีมอื่น: service อื่นไม่ต้องแก้ เพราะ response เหมือนเดิม\nทดสอบ: แก้ชื่อ/ปิด/จัดลำดับ/ลบ จังหวัดถึงรหัสไปรษณีย์ แล้วหน้า register info เห็นค่าใหม่ทันที, นับ query ต่อ request ก่อนและหลัง, ปิด Redis แล้วทุก endpoint ยังตอบได้"
+      "impact": "เร็วขึ้น: หน้า register info (member และ public), register history, member info ที่แสดงที่อยู่ (address, beneficiary, board, relate-person, education, employment), dropdown ที่อยู่ และ internal by-IDs ที่ service อื่นเรียก รวม 110 endpoint\nข้อมูลค้าง: ลบ key ทุก write จึงไม่ค้าง ถ้าหลุดสักจุดจะค้างไม่เกิน TTL 1 ชม. · Redis ล่มทั้งตอน start และระหว่างรัน ระบบกลับไปอ่าน DB ตามเดิม\nทีมอื่น: service อื่นไม่ต้องแก้ เพราะ response เหมือนเดิม\nทดสอบ: แก้ชื่อ/ปิด/จัดลำดับ/ลบ จังหวัดถึงรหัสไปรษณีย์ แล้วหน้า register info เห็นค่าใหม่ทันที, นับ query ต่อ request ก่อนและหลัง, ปิด Redis แล้วทุก endpoint ยังตอบได้",
+      "endpoints": {
+       "read": [
+        "GET /internal/member/:id",
+        "POST /internal/member/beneficiary/:id",
+        "POST /internal/member/info/beneficiaries",
+        "GET /internal/member/info/beneficiaries/:id",
+        "GET /internal/member/info/beneficiaries/asset-type/:asset-type/asset-id/:asset-id",
+        "POST /internal/member/member-ids",
+        "GET /internal/member/system/agency",
+        "POST /internal/member/system/districts-ids",
+        "GET /internal/member/system/districts/:id",
+        "POST /internal/member/system/education-academies",
+        "GET /internal/member/system/education-academies/:id",
+        "POST /internal/member/system/provinces-ids",
+        "GET /internal/member/system/provinces/:id",
+        "POST /internal/member/system/sub-districts-ids",
+        "GET /internal/member/system/sub-districts/:id",
+        "GET /internal/member/system/system-config",
+        "GET /internal/member/system/zipcode/:id",
+        "POST /internal/member/system/zipcodes-ids",
+        "GET /member",
+        "GET /member/:id",
+        "POST /member/admin/register/:id/approve",
+        "GET /member/auth/me",
+        "GET /member/info/address",
+        "GET /member/info/address/:id",
+        "PATCH /member/info/address/:id",
+        "GET /member/info/beneficiaries/:id",
+        "PATCH /member/info/beneficiaries/:id",
+        "GET /member/info/beneficiaries/asset-type/:asset-type/asset-id/:asset-id",
+        "GET /member/info/beneficiary-asset/group/:group-id",
+        "GET /member/info/beneficiary-person",
+        "GET /member/info/beneficiary-person/:id",
+        "POST /member/info/board",
+        "GET /member/info/board/:id",
+        "PATCH /member/info/board/:id",
+        "GET /member/info/employments",
+        "GET /member/info/employments/:id",
+        "GET /member/info/member-educations",
+        "GET /member/info/member-educations/:id",
+        "GET /member/info/relate-person",
+        "GET /member/info/relate-person/:id",
+        "GET /member/internal/:id",
+        "GET /member/me/:id",
+        "GET /member/me/info/address",
+        "GET /member/me/info/beneficiary-person",
+        "GET /member/me/info/beneficiary-person/:id",
+        "GET /member/me/info/board/:id",
+        "GET /member/me/info/education",
+        "GET /member/me/info/education/:id",
+        "GET /member/me/info/relate-person",
+        "GET /member/me/info/relate-person/:id",
+        "PATCH /member/me/welfare-requests/:id",
+        "POST /member/me/welfare-requests/accident-organ-loss",
+        "POST /member/me/welfare-requests/associate-member-death",
+        "POST /member/me/welfare-requests/child-education",
+        "POST /member/me/welfare-requests/disaster",
+        "POST /member/me/welfare-requests/family-death",
+        "POST /member/me/welfare-requests/member-death",
+        "POST /member/me/welfare-requests/other",
+        "GET /member/me/welfares/accident-organ-loss",
+        "GET /member/me/welfares/associate-member-death",
+        "GET /member/me/welfares/child-education",
+        "GET /member/me/welfares/disaster",
+        "GET /member/me/welfares/family-death",
+        "GET /member/me/welfares/member-death",
+        "GET /member/me/welfares/other",
+        "POST /member/register-meetings/:id/review",
+        "GET /member/register/:id",
+        "PATCH /member/register/:id",
+        "POST /member/register/:id/cancel",
+        "POST /member/register/bulk-approve",
+        "POST /member/register/bulk-pending-approval",
+        "POST /member/register/bulk-pending-meeting",
+        "POST /member/register/bulk-pending-review",
+        "POST /member/register/member-classes/:member-classes",
+        "GET /member/system/agency",
+        "GET /member/system/agency/:id",
+        "GET /member/system/districts",
+        "GET /member/system/districts/:id",
+        "GET /member/system/education-academies",
+        "GET /member/system/education-academies/:id",
+        "GET /member/system/provinces",
+        "GET /member/system/provinces/:id",
+        "GET /member/system/sub-districts",
+        "GET /member/system/sub-districts/:id",
+        "GET /member/system/system-config",
+        "PATCH /member/system/system-config/:id",
+        "GET /member/system/zipcode",
+        "GET /member/system/zipcode/:id",
+        "PATCH /member/welfare-requests/:id",
+        "POST /member/welfare-requests/accident-organ-loss",
+        "POST /member/welfare-requests/associate-member-death",
+        "POST /member/welfare-requests/child-education",
+        "POST /member/welfare-requests/disaster",
+        "POST /member/welfare-requests/family-death",
+        "POST /member/welfare-requests/member-death",
+        "POST /member/welfare-requests/other",
+        "GET /public/member/register/:id",
+        "POST /public/member/register/member-classes/:member-class",
+        "GET /public/member/system/agency",
+        "GET /public/member/system/districts",
+        "GET /public/member/system/districts/:id",
+        "GET /public/member/system/education-academies",
+        "GET /public/member/system/education-academies/:id",
+        "GET /public/member/system/provinces",
+        "GET /public/member/system/provinces/:id",
+        "GET /public/member/system/sub-districts",
+        "GET /public/member/system/sub-districts/:id",
+        "GET /public/member/system/system-config",
+        "GET /public/member/system/zipcode",
+        "GET /public/member/system/zipcode/:id"
+       ],
+       "write": [
+        "POST /member/system/districts",
+        "DELETE /member/system/districts/:id",
+        "PATCH /member/system/districts/:id",
+        "PATCH /member/system/districts/:id/status",
+        "PATCH /member/system/districts/sorting",
+        "POST /member/system/provinces",
+        "DELETE /member/system/provinces/:id",
+        "PATCH /member/system/provinces/:id",
+        "PATCH /member/system/provinces/:id/status",
+        "PATCH /member/system/provinces/sorting",
+        "POST /member/system/sub-districts",
+        "DELETE /member/system/sub-districts/:id",
+        "PATCH /member/system/sub-districts/:id",
+        "PATCH /member/system/sub-districts/:id/status",
+        "PATCH /member/system/sub-districts/sorting",
+        "POST /member/system/zipcode",
+        "DELETE /member/system/zipcode/:id",
+        "PATCH /member/system/zipcode/:id",
+        "PATCH /member/system/zipcode/:id/status",
+        "PATCH /member/system/zipcode/sorting"
+       ]
+      }
      },
      {
       "modules": [
@@ -107,7 +243,240 @@
         "what": "list ของ lookup ทั้ง 11 ตัวเปิด public ไม่ต้อง auth และไม่มี rate limit (`routes/public.go:21-45`, 18 route) ให้ cache ผล list เฉพาะตอนไม่มี `search` โดย key ประกอบด้วย filter + `from`/`size` + version ถ้ามี search ให้อ่าน DB ตรง ไม่อย่างนั้นคนภายนอกสร้าง key ได้ไม่จำกัด"
        }
       ],
-      "impact": "เร็วขึ้น: หน้า info ของ register, member (beneficiary, board, signatory, education, bank, edit-request), welfare-request, standing-order, dropdown public 18 route และ internal by-IDs ที่ service อื่นเรียก รวม ~147 endpoint\nข้อมูลค้าง: ลบ key ทุก write จึงไม่ค้าง ยกเว้น genders ที่ใช้ TTL อย่างเดียวเพราะไม่มีหน้าแก้ · Redis ล่มกลับไปอ่าน DB\nทีมอื่น: service อื่นไม่ต้องแก้\nทดสอบ: แก้/ปิด/ลบ prefix, bank, education แล้วหน้า register info เห็นค่าใหม่, สร้าง education ผ่าน member-educations แล้ว dropdown เห็นรายการใหม่, ยิง public list ที่มี search แล้วต้องไม่เกิด key ใหม่ใน Redis"
+      "impact": "เร็วขึ้น: หน้า info ของ register, member (beneficiary, board, signatory, education, bank, edit-request), welfare-request, standing-order, dropdown public 18 route และ internal by-IDs ที่ service อื่นเรียก รวม 172 endpoint\nข้อมูลค้าง: ลบ key ทุก write จึงไม่ค้าง ยกเว้น genders ที่ใช้ TTL อย่างเดียวเพราะไม่มีหน้าแก้ · Redis ล่มกลับไปอ่าน DB\nทีมอื่น: service อื่นไม่ต้องแก้\nทดสอบ: แก้/ปิด/ลบ prefix, bank, education แล้วหน้า register info เห็นค่าใหม่, สร้าง education ผ่าน member-educations แล้ว dropdown เห็นรายการใหม่, ยิง public list ที่มี search แล้วต้องไม่เกิด key ใหม่ใน Redis",
+      "endpoints": {
+       "read": [
+        "GET /internal/member/:id",
+        "POST /internal/member/beneficiary/:id",
+        "POST /internal/member/employee-ids",
+        "GET /internal/member/employee/:id",
+        "POST /internal/member/info/beneficiaries",
+        "GET /internal/member/info/beneficiaries/:id",
+        "GET /internal/member/info/beneficiaries/asset-type/:asset-type/asset-id/:asset-id",
+        "GET /internal/member/info/signatory",
+        "GET /internal/member/member-bank/account/:account_no",
+        "POST /internal/member/member-banks/member-ids",
+        "POST /internal/member/member-ids",
+        "GET /internal/member/system/bank-branches",
+        "GET /internal/member/system/bank-branches/:id",
+        "POST /internal/member/system/bank-branches/bank-ids",
+        "GET /internal/member/system/bank/:name",
+        "GET /internal/member/system/banks",
+        "GET /internal/member/system/banks/:id",
+        "POST /internal/member/system/banks/bank-ids",
+        "GET /internal/member/system/education-academies/:id",
+        "POST /internal/member/system/education-academies/list-by-ids",
+        "POST /internal/member/system/education-academy-ids",
+        "POST /internal/member/system/education-degrees-ids",
+        "GET /internal/member/system/education-degrees/:id",
+        "POST /internal/member/system/education-degrees/list-by-ids",
+        "POST /internal/member/system/education-programs-ids",
+        "GET /internal/member/system/education-programs/:id",
+        "POST /internal/member/system/education-programs/list-by-ids",
+        "GET /internal/member/system/genders/:id",
+        "POST /internal/member/system/genders/gender-ids",
+        "POST /internal/member/system/genders/list-by-ids",
+        "POST /internal/member/system/job-positions/positions-ids",
+        "GET /internal/member/system/prefix",
+        "GET /internal/member/system/prefix/:id",
+        "POST /internal/member/system/prefix/list-by-ids",
+        "POST /internal/member/system/relationships/relationships-ids",
+        "GET /member",
+        "GET /member/:id",
+        "POST /member/admin/register/:id/approve",
+        "GET /member/auth/me",
+        "GET /member/employee/:id",
+        "POST /member/employee/create",
+        "GET /member/employee/list",
+        "GET /member/employee/me",
+        "POST /member/info/banks",
+        "GET /member/info/banks/:id",
+        "PATCH /member/info/banks/:id",
+        "GET /member/info/beneficiaries",
+        "GET /member/info/beneficiaries/:id",
+        "PATCH /member/info/beneficiaries/:id",
+        "GET /member/info/beneficiaries/asset-type/:asset-type/asset-id/:asset-id",
+        "GET /member/info/beneficiary-asset/group/:group-id",
+        "GET /member/info/beneficiary-person",
+        "GET /member/info/beneficiary-person/:id",
+        "POST /member/info/board",
+        "GET /member/info/board/:id",
+        "PATCH /member/info/board/:id",
+        "GET /member/info/member-edit-request",
+        "GET /member/info/member-edit-request/:id",
+        "GET /member/info/member-edit-request/member",
+        "GET /member/info/member-educations",
+        "GET /member/info/member-educations/:id",
+        "GET /member/info/relate-person",
+        "GET /member/info/relate-person/:id",
+        "GET /member/info/signatory",
+        "PATCH /member/info/signatory",
+        "GET /member/info/signatory/detail",
+        "GET /member/internal/:id",
+        "GET /member/me/:id",
+        "GET /member/me/info/banks/:id",
+        "GET /member/me/info/beneficiaries",
+        "GET /member/me/info/beneficiaries/:id",
+        "GET /member/me/info/beneficiary-person",
+        "GET /member/me/info/beneficiary-person/:id",
+        "GET /member/me/info/board/:id",
+        "GET /member/me/info/education",
+        "GET /member/me/info/education/:id",
+        "GET /member/me/info/member-edit-request/:id",
+        "GET /member/me/info/member-edit-request/member",
+        "GET /member/me/info/relate-person",
+        "GET /member/me/info/relate-person/:id",
+        "GET /member/me/info/signatory",
+        "GET /member/me/info/signatory/detail",
+        "GET /member/me/welfare-requests",
+        "DELETE /member/me/welfare-requests/:id",
+        "GET /member/me/welfare-requests/:id",
+        "PATCH /member/me/welfare-requests/:id",
+        "POST /member/me/welfare-requests/:id/cancel",
+        "POST /member/me/welfare-requests/associate-member-death",
+        "POST /member/me/welfare-requests/child-education",
+        "POST /member/me/welfare-requests/child-education/check-condition",
+        "POST /member/me/welfare-requests/family-death",
+        "POST /member/me/welfare-requests/family-death/check-condition",
+        "POST /member/me/welfare-requests/member-death",
+        "GET /member/me/welfares/accident-organ-loss",
+        "GET /member/me/welfares/associate-member-death",
+        "GET /member/me/welfares/child-education",
+        "GET /member/me/welfares/disaster",
+        "GET /member/me/welfares/family-death",
+        "GET /member/me/welfares/member-death",
+        "GET /member/me/welfares/other",
+        "GET /member/register",
+        "POST /member/register-meetings/:id/review",
+        "GET /member/register-meetings/meetings/:id",
+        "GET /member/register/:id",
+        "PATCH /member/register/:id",
+        "POST /member/register/:id/cancel",
+        "POST /member/register/bulk-approve",
+        "POST /member/register/bulk-pending-approval",
+        "POST /member/register/bulk-pending-meeting",
+        "POST /member/register/bulk-pending-review",
+        "POST /member/register/generate-member-no",
+        "POST /member/register/member-classes/:member-classes",
+        "GET /member/standing-orders",
+        "POST /member/standing-orders",
+        "GET /member/standing-orders/:id",
+        "PATCH /member/standing-orders/:id",
+        "GET /member/system/bank-branches",
+        "GET /member/system/bank-branches/:id",
+        "GET /member/system/bank-branches/internal",
+        "GET /member/system/banks",
+        "GET /member/system/banks/:id",
+        "GET /member/system/education-academies",
+        "GET /member/system/education-academies/:id",
+        "GET /member/system/education-degrees",
+        "GET /member/system/education-degrees/:id",
+        "GET /member/system/education-levels",
+        "GET /member/system/education-levels/:id",
+        "GET /member/system/education-programs",
+        "GET /member/system/education-programs/:id",
+        "GET /member/system/genders",
+        "GET /member/system/genders/:id",
+        "GET /member/system/job-position",
+        "GET /member/system/job-position/:id",
+        "GET /member/system/marital-statuses",
+        "GET /member/system/marital-statuses/:id",
+        "GET /member/system/prefix",
+        "GET /member/system/prefix/:id",
+        "GET /member/system/relationships",
+        "GET /member/system/relationships/:id",
+        "GET /member/welfare-requests",
+        "DELETE /member/welfare-requests/:id",
+        "GET /member/welfare-requests/:id",
+        "PATCH /member/welfare-requests/:id",
+        "POST /member/welfare-requests/:id/cancel",
+        "GET /member/welfare-requests/approvals",
+        "POST /member/welfare-requests/associate-member-death",
+        "POST /member/welfare-requests/child-education",
+        "POST /member/welfare-requests/child-education/check-condition",
+        "POST /member/welfare-requests/family-death",
+        "POST /member/welfare-requests/family-death/check-condition",
+        "POST /member/welfare-requests/member-death",
+        "GET /member/welfare-requests/reviewed",
+        "GET /public/member/register/:id",
+        "POST /public/member/register/member-classes/:member-class",
+        "GET /public/member/system/bank-branches",
+        "GET /public/member/system/banks",
+        "GET /public/member/system/education-academies",
+        "GET /public/member/system/education-academies/:id",
+        "GET /public/member/system/education-degrees",
+        "GET /public/member/system/education-degrees/:id",
+        "GET /public/member/system/education-levels",
+        "GET /public/member/system/education-levels/:id",
+        "GET /public/member/system/education-programs",
+        "GET /public/member/system/education-programs/:id",
+        "GET /public/member/system/genders",
+        "GET /public/member/system/job-position",
+        "GET /public/member/system/marital-statuses",
+        "GET /public/member/system/marital-statuses/:id",
+        "GET /public/member/system/prefix",
+        "GET /public/member/system/prefix/:id",
+        "GET /public/member/system/relationships",
+        "GET /public/member/system/relationships/:id"
+       ],
+       "write": [
+        "POST /internal/member/system/education-academies",
+        "POST /internal/member/system/education-degrees",
+        "POST /internal/member/system/education-programs",
+        "POST /member/info/member-educations",
+        "PATCH /member/info/member-educations/:id",
+        "POST /member/system/bank-branches",
+        "DELETE /member/system/bank-branches/:id",
+        "PATCH /member/system/bank-branches/:id",
+        "PATCH /member/system/bank-branches/:id/status",
+        "PATCH /member/system/bank-branches/sorting",
+        "POST /member/system/banks",
+        "DELETE /member/system/banks/:id",
+        "PATCH /member/system/banks/:id",
+        "PATCH /member/system/banks/:id/status",
+        "PATCH /member/system/banks/sorting",
+        "POST /member/system/education-academies",
+        "DELETE /member/system/education-academies/:id",
+        "PATCH /member/system/education-academies/:id",
+        "PATCH /member/system/education-academies/:id/status",
+        "PATCH /member/system/education-academies/sorting",
+        "POST /member/system/education-degrees",
+        "DELETE /member/system/education-degrees/:id",
+        "PATCH /member/system/education-degrees/:id",
+        "PATCH /member/system/education-degrees/:id/status",
+        "PATCH /member/system/education-degrees/sorting",
+        "POST /member/system/education-levels",
+        "DELETE /member/system/education-levels/:id",
+        "PATCH /member/system/education-levels/:id",
+        "PATCH /member/system/education-levels/:id/status",
+        "PATCH /member/system/education-levels/sorting",
+        "POST /member/system/education-programs",
+        "DELETE /member/system/education-programs/:id",
+        "PATCH /member/system/education-programs/:id",
+        "PATCH /member/system/education-programs/:id/status",
+        "PATCH /member/system/education-programs/sorting",
+        "POST /member/system/job-position",
+        "DELETE /member/system/job-position/:id",
+        "PATCH /member/system/job-position/:id",
+        "PATCH /member/system/job-position/:id/status",
+        "PATCH /member/system/job-position/sorting",
+        "POST /member/system/marital-statuses",
+        "DELETE /member/system/marital-statuses/:id",
+        "PATCH /member/system/marital-statuses/:id",
+        "PATCH /member/system/marital-statuses/:id/status",
+        "PATCH /member/system/marital-statuses/sorting",
+        "POST /member/system/prefix",
+        "DELETE /member/system/prefix/:id",
+        "PATCH /member/system/prefix/:id",
+        "PATCH /member/system/prefix/:id/status",
+        "PATCH /member/system/prefix/sorting",
+        "POST /member/system/relationships",
+        "DELETE /member/system/relationships/:id",
+        "PATCH /member/system/relationships/:id",
+        "PATCH /member/system/relationships/:id/status",
+        "PATCH /member/system/relationships/sorting"
+       ]
+      }
      },
      {
       "modules": [
@@ -127,109 +496,27 @@
        {
         "at": "system-config/system-config-info-internal.svc.go:30",
         "what": "`InfoSvcInternal` ที่ finance เรียกตอนสร้าง PDF ทำ 5 query (config 1 + ที่อยู่ 4) แล้วยิง `StorageGetURL` 3 ครั้ง (logo XL, logo SM, default profile) เมื่อ cache config และที่อยู่แล้วจะเหลือแค่ HTTP ไป storage · ห้าม cache response ทั้งก้อน เพราะ URL เป็น presigned ที่หมดอายุ (`proxy/proxy-storage-get-url.svc.go:24`)"
-       },
-       {
-        "at": "proxy/proxy-storage-get-url.svc.go:55",
-        "what": "(ทางเลือก) ถ้าจะตัด HTTP ไป storage ด้วย ให้ `StorageGetURL` คืน `ExpiresAt` ด้วย (ตอนนี้ทิ้งไป) แล้ว cache URL ด้วย TTL ต่ำกว่า `expires_at` สัก 1 นาที ฟังก์ชันนี้ใช้หลาย module จึงควรทำแยกทีหลัง"
        }
       ],
-      "impact": "เร็วขึ้น: `GET /internal/member/system/system-config` ที่ finance เรียกทุกครั้งที่สร้าง PDF รวมหน้า public และ admin (3 endpoint) query DB จาก 5 เหลือ 0 เมื่อ cache ที่อยู่ด้วย แต่ยังยิง storage 3 ครั้ง\nข้อมูลค้าง: ลบ key ตอน update จึงเห็นค่าใหม่ทันที ถ้าเลือก in-memory แทน Redis หลาย pod จะค้างได้นานเท่า TTL\nทีมอื่น: finance ไม่ต้องแก้\nทดสอบ: แก้ชื่อ/ที่อยู่/โลโก้แล้ว PDF ของ finance ใช้ค่าใหม่ทันที, DB ที่ไม่มีแถว config ยังสร้างค่า default ได้"
-     },
-     {
-      "modules": [
-       "keycloak-admin"
-      ],
-      "found": "`doJSON` ขอ token ใหม่ทุกครั้งที่เรียก admin API (`keycloak-admin/keycloak-admin-client.go:74`) มี 27 จุดที่เรียกใช้ ทำให้ 1 operation ต้องยิง HTTP 2 ครั้ง ยิ่ง bulk-approve ก็ยิ่งยิงหลายรอบ",
-      "how": "เก็บ token ไว้ใน memory (`sync.Mutex` + token + เวลาหมดอายุ) และขอใหม่เมื่อเหลือ `expires_in − 30s` ไม่ต้องใช้ Redis",
-      "changes": [
-       {
-        "at": "keycloak-admin/keycloak-admin.mod.go:76",
-        "what": "เพิ่ม `mu sync.Mutex`, `token string`, `expiresAt time.Time` ใน `Client` · instance สร้างครั้งเดียวที่ `keycloak-admin/keycloak-admin.mod.go:52` และใช้ร่วมทุก request จึงเก็บใน memory ได้เลย ไม่ต้องใช้ Redis"
-       },
-       {
-        "at": "keycloak-admin/keycloak-admin-client.go:15",
-        "what": "เพิ่ม field `ExpiresIn int` (tag `expires_in`) ใน `tokenResponse` ตอนนี้อ่านแค่ `access_token`"
-       },
-       {
-        "at": "keycloak-admin/keycloak-admin-client.go:19",
-        "what": "`token()` คืน token เดิมถ้ายังไม่ถึง `expiresAt − 30s` ไม่งั้นขอใหม่แล้วเก็บ · ถือ mutex ระหว่างขอ เพื่อให้ request ที่เข้ามาพร้อมกันขอ token แค่ครั้งเดียว"
-       },
-       {
-        "at": "keycloak-admin/keycloak-admin-client.go:74",
-        "what": "ใน `doJSON` (:65) ถ้าได้ 401 ให้ล้าง token แล้วลองใหม่ 1 ครั้ง (token ถูก revoke หรือ secret ถูกเปลี่ยน) ต้องสร้าง body reader ใหม่จาก `payload` เพราะ reader เดิมถูกอ่านไปแล้ว · `doJSON` ถูกเรียก 27 จุดใน 7 ไฟล์ แก้ที่นี่ที่เดียวพอ"
-       },
-       {
-        "at": "keycloak-admin/keycloak-admin-users.go:262",
-        "what": "(ทางเลือก) `CreateUserAndAssign` เรียก `FindGroupIDBySearch` (:196) ทุก group ของทุก user ใน bulk-approve ให้จำ group name → id ใน memory TTL 10–30 นาที ถ้า `AddUserToGroup` ได้ 404 (group ถูกสร้างใหม่ใน Keycloak) ให้ล้างแล้วค้นใหม่"
-       },
-       {
-        "at": "keycloak-admin/keycloak-global-login.svc.go:34",
-        "what": "ห้าม cache token ของผู้ใช้: global login, `keycloak-admin/keycloak-admin-verify-password.svc.go:25` และ `auth/auth-refresh.svc.go:30` เป็น grant ต่อผู้ใช้ cache ได้เฉพาะ service-account token ใน `token()`"
-       }
-      ],
-      "impact": "เร็วขึ้น: ทุก flow ที่เรียก Keycloak admin API ลด HTTP ลงราวครึ่งหนึ่ง (14 endpoint: approve/bulk-approve, register-meeting review, สร้าง employee, create/reset password, OTP forgot-password และ keycloak-admin) ผู้ใช้ใหม่ 1 คนใช้ admin call 7–8 ครั้ง จาก ~15 HTTP เหลือ ~8\nเสี่ยง: เก็บใน memory ต่อ pod แต่ละ pod ขอ token เอง จึงไม่มีปัญหาข้อมูลไม่ตรงกันข้าม pod · ความเสี่ยงคือ token ถูก revoke ก่อนหมดอายุ ซึ่งแก้ด้วย retry ตอน 401\nทีมอื่น: ไม่มี service หรือทีมอื่นต้องแก้\nทดสอบ: bulk-approve หลายคนแล้วนับ request ไป `/protocol/openid-connect/token`, ยิงพร้อมกันหลาย request ต้องขอ token ครั้งเดียว, รอเกิน `expires_in` แล้วต้องได้ token ใหม่"
+      "impact": "เร็วขึ้น: `GET /internal/member/system/system-config` ที่ finance เรียกทุกครั้งที่สร้าง PDF รวมหน้า public และ admin (3 endpoint) query DB จาก 5 เหลือ 0 เมื่อ cache ที่อยู่ด้วย แต่ยังยิง storage 3 ครั้ง\nข้อมูลค้าง: ลบ key ตอน update จึงเห็นค่าใหม่ทันที ถ้าเลือก in-memory แทน Redis หลาย pod จะค้างได้นานเท่า TTL\nทีมอื่น: finance ไม่ต้องแก้\nทดสอบ: แก้ชื่อ/ที่อยู่/โลโก้แล้ว PDF ของ finance ใช้ค่าใหม่ทันที, DB ที่ไม่มีแถว config ยังสร้างค่า default ได้",
+      "endpoints": {
+       "read": [
+        "GET /internal/member/system/system-config",
+        "GET /member/system/system-config",
+        "GET /public/member/system/system-config"
+       ],
+       "write": [
+        "PATCH /member/system/system-config/:id"
+       ]
+      }
      }
     ]
    },
    {
     "level": "p2",
     "title": "ควรทำ",
-    "desc": "ได้ผลน้อยกว่า P1 หรือต้องระวังเรื่องข้อมูลค้างมากกว่า",
+    "desc": "ถูกเรียกน้อยกว่า หรือถ้าข้อมูลค้างจะกระทบมากกว่า จึงต้องลบ key ให้ครบทุก write",
     "rows": [
-     {
-      "modules": [
-       "hrm",
-       "positions / divisions"
-      ],
-      "found": "`ListPositionsByIDs` และ `ListDivisionsByIDs` (`welfare/welfare-position-helper.go:85, 164`) ข้ามไปเรียก HRM service ทุกครั้ง",
-      "how": "ข้อมูลเปลี่ยนน้อย ใช้ TTL 5–15 นาทีได้",
-      "changes": [
-       {
-        "at": "hrm/hrm-position.go:141",
-        "what": "เพิ่ม method แบบ cache คู่กับ `ListPositionsByIDs` (เช่น `ListPositionsByIDsCached`) เก็บราย id ใน memory TTL 10 นาที แล้วยิง HRM เฉพาะ id ที่ miss · คง method เดิมไว้ให้ path ที่ตรวจสิทธิ์และ validate"
-       },
-       {
-        "at": "hrm/hrm-division.go:46",
-        "what": "ทำแบบเดียวกันกับ `ListDivisionsByIDs` · เก็บ cache ใน `hrm.Client` (`hrm/hrm-employee.go:111`) ซึ่งสร้างครั้งเดียวที่ `modules.go:212` และใช้ร่วมกับ welfare, standing-order, member-edit-request, auth · HRM ไม่มี event แจ้งเมื่อแก้ จึงใช้ TTL อย่างเดียว"
-       },
-       {
-        "at": "welfare/welfare-setting-helper.go:143",
-        "what": "`settingApprovalStepResponses` ใช้ชื่อเพื่อแสดงผลอย่างเดียว ให้เปลี่ยน :154 (`fetchHRMPositionsByIDs`) และ :162 (`fetchHRMDivisionNames`) ไปใช้ helper แบบ cache ที่เพิ่มคู่กับ `welfare/welfare-position-helper.go:163` และ :96 · ถูกเรียกจาก `welfare/welfare-setting-info.svc.go:48` และ `welfare/welfare-me-form-info-common.svc.go:76`"
-       },
-       {
-        "at": "welfare/welfare-authority.go:161",
-        "what": "ห้ามเปลี่ยนไปใช้ cache: `loadAuthorityLevels` (approval_level ตัดสินว่าใครอนุมัติได้), approvals queue (`welfare/welfare-request-list.svc.go:404`), snapshot ตอนสร้างคำขอ (`welfare/welfare-position-helper.go:182`) และ validate ตอนบันทึก setting (`welfare/welfare-setting-update.svc.go:164`, `welfare/welfare-setting-other.svc.go:34`) เพราะต้องเห็นตำแหน่งที่ถูกปิดทันที"
-       }
-      ],
-      "impact": "เร็วขึ้น: หน้าตั้งค่าสวัสดิการ `GET /member/welfares/*` 7 endpoint และ form info ของสมาชิก ไม่ต้องยิง HRM 2 ครั้ง (positions + divisions) เมื่อ cache hit · `GET /member/welfare-requests/approvals` ไม่ได้ผล เพราะใช้ approval_level ตัดสินสิทธิ์จึงต้องอ่านสด\nข้อมูลค้าง: ชื่อตำแหน่ง/ฝ่ายที่แก้ใน HRM แสดงค่าเก่าได้นานเท่า TTL ถ้าต้องการให้เห็นทันที ทีม HRM ต้องส่ง event (service นี้มี `internal/kafka` อยู่แล้ว)\nทดสอบ: เปลี่ยนชื่อตำแหน่งใน HRM แล้วหน้า welfare เปลี่ยนภายใน TTL, ปิดตำแหน่งใน HRM แล้วบันทึก setting หรือสร้างคำขอต้อง reject ทันที"
-     },
-     {
-      "modules": [
-       "hrm",
-       "employees (แสดงชื่อ)"
-      ],
-      "found": "`ListByIDs` ใน `welfare/welfare-request-read-helper.go:244` และ `standing-order/standing-order.svc.go:620`",
-      "how": "TTL สั้น 1–5 นาที เพราะสถานะพนักงานเปลี่ยนได้",
-      "changes": [
-       {
-        "at": "hrm/hrm-employee.go:196",
-        "what": "เพิ่ม method แบบ cache คู่กับ `ListByIDs` เก็บพนักงานราย id ใน memory TTL 1–5 นาที แล้วยิง HRM เฉพาะ id ที่ miss · ถ้า HRM error ต้องคืน error ทั้งก้อน ไม่คืนแค่ส่วนที่อยู่ใน cache (ตามที่ `standing-order/standing-order.svc.go:600` ระบุไว้)"
-       },
-       {
-        "at": "welfare/welfare-request-read-helper.go:244",
-        "what": "`loadReadEmployees` (เรียกจาก :166 ตอนสร้าง read context ของ list/info) เปลี่ยนไปใช้ method แบบ cache · `welfare/welfare.mod.go:46` ถือ `*hrm.Client` ตรง ๆ จึงเรียก method ใหม่ได้เลย"
-       },
-       {
-        "at": "standing-order/standing-order.svc.go:620",
-        "what": "`loadEmployees` (ใช้ใน `buildGroupRows` :380 และ `buildOrderRows` :495) รับ `EmployeeResolver` interface (`standing-order/standing-order.mod.go:50`) ให้ส่ง decorator ที่ cache เข้าไปตอนสร้าง module (`modules.go:482`) โดยไม่ต้องแก้โค้ด standing-order"
-       },
-       {
-        "at": "hrm/hrm-employee.go:141",
-        "what": "ห้าม cache `GetByID`: ใช้ตรวจ actor และสถานะพนักงานตอน review/cancel/create (`welfare/welfare-request-review.svc.go:298`, `welfare/welfare-request-cancel.svc.go:66`) และตอน login แอดมิน (`auth/auth-admin-manage-login.svc.go:45`)"
-       }
-      ],
-      "impact": "เร็วขึ้น: list/info ของ welfare-requests (me, staff, approvals, reviewed) และ standing-orders / standing-order-groups รวม 8 endpoint ประหยัด HTTP ไป HRM 1 ครั้งต่อหน้าเมื่อ hit ครบทุก id ได้ผลไม่มากเพราะเป็น batch อยู่แล้ว\nข้อมูลค้าง: ชื่อ/ตำแหน่งของผู้สร้างและผู้อนุมัติอาจเป็นค่าเก่าได้นานเท่า TTL ไม่กระทบสิทธิ์เพราะ `GetByID` ยังอ่านสด · HRM ไม่ต้องแก้\nทดสอบ: เปลี่ยนชื่อพนักงานใน HRM แล้วรายการเปลี่ยนหลัง TTL, ปิด HRM แล้วหน้าที่มี id นอก cache ต้องตอบ error เหมือนเดิม"
-     },
      {
       "modules": [
        "agency"
@@ -258,7 +545,80 @@
         "what": "ไม่ต้อง cache list หน้าแอดมิน (paginate + search + `IsParentAgencies`) เพราะแอดมินต้องเห็นผลทันทีหลังแก้ และ hit rate ต่ำ"
        }
       ],
-      "impact": "เร็วขึ้น: dropdown หน่วยงานของ public register, `/internal/member/agency/all` และ `list-by-ids` ที่ service อื่นเรียก, หน้า member/register/welfare ที่แสดงชื่อหน่วยงาน รวม ~42 endpoint\nเสี่ยง: เขียนบ่อยกว่า master อื่น ทุกครั้งที่ bump version list จะ miss ใหม่ทั้งชุด · ต้องใช้ Redis + ลบ key ไม่ใช้ in-memory เพราะแอดมินเปิด/ปิด status และ can-register แล้วคาดหวังผลทันทีทุก pod\nทีมอื่น: service อื่นไม่ต้องแก้\nทดสอบ: ย้าย parent แล้ว report agency-transfer เห็นโครงสร้างใหม่, toggle status/can-register/sorting แล้ว `/agency/all` เปลี่ยนทันที"
+      "impact": "เร็วขึ้น: dropdown หน่วยงานของ public register, `/internal/member/agency/all` และ `list-by-ids` ที่ service อื่นเรียก, หน้า member/register/welfare ที่แสดงชื่อหน่วยงาน รวม 61 endpoint\nเสี่ยง: เขียนบ่อยกว่า master อื่น ทุกครั้งที่ bump version list จะ miss ใหม่ทั้งชุด · ต้องใช้ Redis + ลบ key ไม่ใช้ in-memory เพราะแอดมินเปิด/ปิด status และ can-register แล้วคาดหวังผลทันทีทุก pod\nทีมอื่น: service อื่นไม่ต้องแก้\nทดสอบ: ย้าย parent แล้ว report agency-transfer เห็นโครงสร้างใหม่, toggle status/can-register/sorting แล้ว `/agency/all` เปลี่ยนทันที",
+      "endpoints": {
+       "read": [
+        "GET /internal/member/:id",
+        "GET /internal/member/agency",
+        "GET /internal/member/agency/all",
+        "POST /internal/member/member-ids",
+        "GET /internal/member/system/agency",
+        "GET /internal/member/system/agency/:id",
+        "POST /internal/member/system/agency/get-by-parent-ids",
+        "POST /internal/member/system/agency/list-by-ids",
+        "GET /member",
+        "GET /member/:id",
+        "POST /member/admin/register/:id/approve",
+        "GET /member/auth/me",
+        "GET /member/info/clan",
+        "GET /member/info/clan/:id",
+        "GET /member/info/relate-person",
+        "GET /member/info/relate-person/:id",
+        "GET /member/internal/:id",
+        "GET /member/me/:id",
+        "GET /member/me/info/clan",
+        "GET /member/me/info/clan/:id",
+        "GET /member/me/info/relate-person",
+        "GET /member/me/info/relate-person/:id",
+        "GET /member/me/welfare-requests",
+        "GET /member/me/welfare-requests/:id",
+        "PATCH /member/me/welfare-requests/:id",
+        "POST /member/me/welfare-requests/member-death",
+        "GET /member/me/welfares/accident-organ-loss",
+        "GET /member/me/welfares/associate-member-death",
+        "GET /member/me/welfares/child-education",
+        "GET /member/me/welfares/disaster",
+        "GET /member/me/welfares/family-death",
+        "GET /member/me/welfares/member-death",
+        "GET /member/me/welfares/other",
+        "GET /member/register",
+        "POST /member/register-meetings/:id/review",
+        "GET /member/register-meetings/meetings/:id",
+        "GET /member/register/:id",
+        "PATCH /member/register/:id",
+        "POST /member/register/:id/cancel",
+        "POST /member/register/bulk-approve",
+        "POST /member/register/bulk-pending-approval",
+        "POST /member/register/bulk-pending-meeting",
+        "POST /member/register/bulk-pending-review",
+        "POST /member/register/generate-member-no",
+        "POST /member/register/member-classes/:member-classes",
+        "GET /member/reports/agency-transfers",
+        "GET /member/reports/agency-transfers/pdf",
+        "GET /member/system/agency",
+        "GET /member/system/agency/:id",
+        "GET /member/system/agency/all",
+        "POST /member/system/agency/list-by-ids",
+        "GET /member/welfare-requests",
+        "GET /member/welfare-requests/:id",
+        "PATCH /member/welfare-requests/:id",
+        "GET /member/welfare-requests/approvals",
+        "POST /member/welfare-requests/member-death",
+        "GET /member/welfare-requests/reviewed",
+        "GET /public/member/agency/all",
+        "GET /public/member/register/:id",
+        "POST /public/member/register/member-classes/:member-class",
+        "GET /public/member/system/agency"
+       ],
+       "write": [
+        "POST /member/system/agency",
+        "DELETE /member/system/agency/:id",
+        "PATCH /member/system/agency/:id",
+        "PATCH /member/system/agency/:id/canregister",
+        "PATCH /member/system/agency/:id/status",
+        "PATCH /member/system/agency/sorting"
+       ]
+      }
      },
      {
       "modules": [
@@ -268,7 +628,6 @@
        "fee-types",
        "salary-setting",
        "signature-setting",
-       "user-class-setting",
        "punishment-level",
        "watchlist-types",
        "member-edit-request-types",
@@ -280,10 +639,6 @@
        {
         "at": "entities/entities-member-class.svc.go:56",
         "what": "wrap `GetMemberClassesByID` (19 call sites), `GetMemberClassesByIDs` (:69), `GetAllMemberClasses` (:191 ใช้ใน register-periods list) และ `ListMemberClasses` (:83 public `/member-classes`) ลบ key ใน `CreateMemberClasses` (:31), `UpdateSortingMemberClasses` (:120), `UpdateStatusMemberClasses` (:134), `DeleteMemberClasses` (:144), `UpdateMemberClass` (:204)"
-       },
-       {
-        "at": "register/register-create.svc.go:293",
-        "what": "ไม่ cache `GetMemberClassByType` (`entities/entities-member-class.svc.go:178`) เพราะ register create ใช้ `RegisterFee`, `RegisterFeeRejoin`, `IsRequireStock` คิดค่าสมัคร ถ้าค้างจะเก็บเงินผิด และเรียกแค่ครั้งเดียวต่อคำขอ"
        },
        {
         "at": "entities/entities-member-class-register-document.svc.go:51",
@@ -303,10 +658,121 @@
        },
        {
         "at": "entities/entities-member-file-type.svc.go:17",
-        "what": "`member-files-type` และ member-class file types (`entities/entities-member-class-member-file-type.svc.go:14`) อ่านอย่างเดียว ไม่มี write route จึง cache TTL 24 ชม. ไม่ต้องลบ key · `user-class-setting` ลงทะเบียนที่ `modules.go:340` แต่ไม่มี route ใน `routes/` ข้ามได้"
+        "what": "`member-files-type` และ member-class file types (`entities/entities-member-class-member-file-type.svc.go:14`) อ่านอย่างเดียว ไม่มี write route จึง cache TTL 24 ชม. ไม่ต้องลบ key"
        }
       ],
-      "impact": "เร็วขึ้น: public register (member-classes, register document, register periods), member/register info, watchlist, member-edit-request และหน้า config ของแอดมิน รวม ~49 endpoint\nเสี่ยง: member class มีค่าสมัครและเงื่อนไขสมัคร ต้องใช้ Redis + ลบ key ไม่ใช้ in-memory · register periods ถ้า cache ผลเปิด/ปิดไว้จะเปิดรับสมัครเลยเวลา จึง cache แค่แถว\nทีมอื่น: service อื่นไม่ต้องแก้\nทดสอบ: แก้ค่าสมัครแล้วสมัครทันทีต้องได้ค่าใหม่, ตั้ง period ให้หมดเขตในอีก 1 นาทีแล้ว list ต้องเปลี่ยนเป็นปิดโดยไม่ต้องลบ cache, แก้ watchlist type แล้วหน้า watchlist เห็นชื่อใหม่"
+      "impact": "เร็วขึ้น: public register (member-classes, register document, register periods), member/register info, watchlist, member-edit-request และหน้า config ของแอดมิน รวม 64 endpoint\nเสี่ยง: member class มีค่าสมัครและเงื่อนไขสมัคร ต้องใช้ Redis + ลบ key ไม่ใช้ in-memory · register periods ถ้า cache ผลเปิด/ปิดไว้จะเปิดรับสมัครเลยเวลา จึง cache แค่แถว\nทีมอื่น: service อื่นไม่ต้องแก้\nทดสอบ: แก้ค่าสมัครแล้วสมัครทันทีต้องได้ค่าใหม่, ตั้ง period ให้หมดเขตในอีก 1 นาทีแล้ว list ต้องเปลี่ยนเป็นปิดโดยไม่ต้องลบ cache, แก้ watchlist type แล้วหน้า watchlist เห็นชื่อใหม่",
+      "endpoints": {
+       "read": [
+        "GET /internal/member/:id",
+        "POST /internal/member/member-ids",
+        "GET /internal/member/system/member-classes",
+        "GET /internal/member/system/member-classes/:id",
+        "GET /member",
+        "GET /member/:id",
+        "POST /member/admin/register/:id/approve",
+        "GET /member/auth/me",
+        "GET /member/info/member-class-file-types",
+        "GET /member/info/member-edit-request",
+        "POST /member/info/member-edit-request",
+        "GET /member/info/member-edit-request/:id",
+        "GET /member/info/member-edit-request/member",
+        "GET /member/info/member-file-types",
+        "GET /member/info/watchlist",
+        "GET /member/info/watchlist/:id",
+        "PATCH /member/info/watchlist/:id",
+        "GET /member/internal/:id",
+        "GET /member/me/:id",
+        "GET /member/me/info/member-class-file-types",
+        "POST /member/me/info/member-edit-request",
+        "GET /member/me/info/member-edit-request/:id",
+        "GET /member/me/info/member-edit-request/member",
+        "GET /member/me/info/watchlist",
+        "GET /member/me/info/watchlist/:id",
+        "GET /member/register",
+        "POST /member/register-meetings/:id/review",
+        "GET /member/register-meetings/meetings/:id",
+        "GET /member/register/:id",
+        "PATCH /member/register/:id",
+        "POST /member/register/:id/cancel",
+        "POST /member/register/bulk-approve",
+        "POST /member/register/bulk-pending-approval",
+        "POST /member/register/bulk-pending-meeting",
+        "POST /member/register/bulk-pending-review",
+        "POST /member/register/generate-member-no",
+        "POST /member/register/member-classes/:member-classes",
+        "GET /member/system/fee-types",
+        "GET /member/system/fee-types/:id",
+        "GET /member/system/member-class-register-document",
+        "GET /member/system/member-class-register-document/:id",
+        "GET /member/system/member-class-register-periods",
+        "GET /member/system/member-class-register-periods/:id",
+        "GET /member/system/member-classes",
+        "GET /member/system/member-classes/:id",
+        "GET /member/system/member-edit-request-types",
+        "GET /member/system/member-edit-request-types/:id",
+        "GET /member/system/punishment-level",
+        "GET /member/system/punishment-level/:id",
+        "GET /member/system/salary-setting",
+        "GET /member/system/salary-setting/:id",
+        "GET /member/system/signature-types",
+        "GET /member/system/signature-types/:id",
+        "GET /member/system/watchlist-types",
+        "GET /member/system/watchlist-types/:id",
+        "GET /public/member/member-classes",
+        "GET /public/member/member-classes/:id",
+        "GET /public/member/register/:id",
+        "POST /public/member/register/member-classes/:member-class",
+        "GET /public/member/system/member-class-register-document",
+        "GET /public/member/system/member-class-register-document/:id",
+        "GET /public/member/system/member-class-register-periods",
+        "GET /public/member/system/member-classes",
+        "GET /public/member/system/member-classes/:member-classes-id"
+       ],
+       "write": [
+        "POST /member/system/fee-types",
+        "DELETE /member/system/fee-types/:id",
+        "PATCH /member/system/fee-types/:id",
+        "PATCH /member/system/fee-types/:id/status",
+        "PATCH /member/system/fee-types/sorting",
+        "POST /member/system/member-class-register-document",
+        "DELETE /member/system/member-class-register-document/:id",
+        "PATCH /member/system/member-class-register-document/:id",
+        "PATCH /member/system/member-class-register-document/:id/status",
+        "PATCH /member/system/member-class-register-document/sorting",
+        "POST /member/system/member-class-register-periods",
+        "DELETE /member/system/member-class-register-periods/:id",
+        "PATCH /member/system/member-class-register-periods/:id",
+        "POST /member/system/member-classes",
+        "DELETE /member/system/member-classes/:id",
+        "PATCH /member/system/member-classes/:id",
+        "PATCH /member/system/member-classes/:id/status",
+        "PATCH /member/system/member-classes/sorting",
+        "POST /member/system/member-edit-request-types",
+        "DELETE /member/system/member-edit-request-types/:id",
+        "PATCH /member/system/member-edit-request-types/:id",
+        "POST /member/system/punishment-level",
+        "DELETE /member/system/punishment-level/:id",
+        "PATCH /member/system/punishment-level/:id",
+        "PATCH /member/system/punishment-level/:id/status",
+        "PATCH /member/system/punishment-level/sorting",
+        "POST /member/system/salary-setting",
+        "DELETE /member/system/salary-setting/:id",
+        "PATCH /member/system/salary-setting/:id",
+        "PATCH /member/system/salary-setting/:id/status",
+        "PATCH /member/system/salary-setting/sorting",
+        "POST /member/system/signature-types",
+        "DELETE /member/system/signature-types/:id",
+        "PATCH /member/system/signature-types/:id",
+        "PATCH /member/system/signature-types/:id/status",
+        "PATCH /member/system/signature-types/sorting",
+        "POST /member/system/watchlist-types",
+        "DELETE /member/system/watchlist-types/:id",
+        "PATCH /member/system/watchlist-types/:id",
+        "PATCH /member/system/watchlist-types/:id/status",
+        "PATCH /member/system/watchlist-types/sorting"
+       ]
+      }
      }
     ]
    },
@@ -316,48 +782,37 @@
     "rows": [
      {
       "modules": [
-       "member-*",
-       "register",
-       "welfare requests",
-       "standing-order",
-       "member-edit-request"
+       "member-classes (by type)"
       ],
-      "found": "เป็นข้อมูลส่วนบุคคลและธุรกรรมที่เขียนบ่อย ถ้าข้อมูลค้างจะแสดงผลผิด ให้แก้ N+1 แทน"
+      "found": "`GetMemberClassByType` (`entities/entities-member-class.svc.go:178`) ที่ `register/register-create.svc.go:293` ใช้ `RegisterFee`, `RegisterFeeRejoin`, `IsRequireStock` คิดค่าสมัคร ถ้าค้างจะเก็บเงินผิด และเรียกแค่ครั้งเดียวต่อคำขอ"
      },
      {
       "modules": [
-       "proxy"
+       "education (inline master)"
       ],
-      "found": "finance, stock, lending และ storage เป็นยอดเงินและหุ้นแบบ real-time"
+      "found": "สร้าง academy/program แบบ create-if-absent ใน transaction (`entities/entities-member-educations-inline-master.svc.go:42-95`) ต้องอ่าน DB ใน tx เดียวกันเสมอ ไม่อย่างนั้นจะสร้างซ้ำ"
      },
      {
       "modules": [
-       "welfare-authority"
+       "meeting-set",
+       "meeting-committee"
       ],
-      "found": "**ห้าม cache ข้ามคำขอ** `stepScopeCache` (`welfare/welfare-authority.go:177-224`) cache อยู่แค่ภายในคำขอเดียว ซึ่งถูกต้องแล้ว ถ้า cache ข้ามคำขอแล้วผู้ถือตำแหน่งเปลี่ยน ระบบจะเลือกผู้อนุมัติผิดคน"
+      "found": "อ่านอย่างเดียว ไม่มี write ใน service นี้ และเรียกแบบ batch อยู่แล้วในหน้าเดียว (`meeting/meeting-list.svc.go:39, :45, :114, :120`) ได้ผลน้อย"
      },
      {
       "modules": [
-       "auth-mid"
+       "employee-position",
+       "position-signatory-setting",
+       "user-class-setting"
       ],
-      "found": "ทำแค่ parse JWT claims ไม่มี I/O ให้ cache"
+      "found": "ไม่มีผู้ใช้จริง: `GetEmployeePositionByID` ถูก comment ไว้ (`employee/employee-get-list.svc.go:60`), position-signatory-setting ไม่มี caller นอก entity (signatory ใช้ `GetJobPositionByID` แทน) และ user-class-setting ลงทะเบียนที่ `modules.go:340` แต่ไม่มี route"
      },
      {
       "modules": [
-       "auth",
-       "idempotency",
-       "member-otps"
+       "list ที่มี search",
+       "list หน้าแอดมิน"
       ],
-      "found": "เกี่ยวกับความปลอดภัยหรือสถานะที่ต้องถูกต้องเสมอ idempotency ใช้ Redis อยู่แล้ว"
-     },
-     {
-      "modules": [
-       "audit",
-       "change-log",
-       "sms",
-       "sendgrid"
-      ],
-      "found": "เขียนอย่างเดียวหรือส่งออกไปภายนอก ไม่มีการอ่านซ้ำให้ cache"
+      "found": "key ขึ้นกับคำค้นจึงสร้างได้ไม่จำกัด (โดยเฉพาะ public route) hit rate ต่ำ และแอดมินต้องเห็นผลทันทีหลังแก้ ให้อ่าน DB ตรง"
      }
     ]
    }

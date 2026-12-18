@@ -50,6 +50,9 @@
   .chg { margin:10px 0 0; padding-left:1.4em; display:grid; gap:12px; }
   .chg > li > code { display:block; width:fit-content; margin-bottom:4px; font-size:12.5px; }
   .chg ul { margin:0; padding-left:1.1em; display:grid; gap:2px; }
+  .eps h4 { margin:12px 0 4px; font-size:13px; color:var(--muted); }
+  .eps ul { margin:0; padding:0; list-style:none; display:grid; gap:2px 16px; grid-template-columns:repeat(auto-fill,minmax(min(100%,24rem),1fr)); }
+  .eps code { font-size:12.5px; background:none; padding:0; }
   .notes { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr)); }
   .note { display:grid; gap:6px; align-content:start; font-size:14px; }
   .note b { color:var(--fg); }
@@ -86,7 +89,10 @@ function more(r) {
   }).join('')}</dl>` : '';
   const chg = r.changes?.length ? `<details><summary>จุดที่ต้องแก้ · ${r.changes.length} จุด</summary><ol class="chg">${r.changes.map((c) =>
     `<li><code>${esc(c.at)}</code><ul>${c.what.split(/\n| · /).map((w) => `<li>${fmt(w)}</li>`).join('')}</ul></li>`).join('')}</ol></details>` : '';
-  return imp || chg ? `<div class="more">${imp}${chg}</div>` : '';
+  // endpoints = {read: ["GET /path"], write: [...]} · write = endpoint ที่ต้องลบ cache
+  const ep = r.endpoints, list = (t, a) => a?.length ? `<h4>${t} · ${a.length}</h4><ul>${a.map((e) => `<li><code>${esc(e)}</code></li>`).join('')}</ul>` : '';
+  const eps = ep ? `<details class="eps"><summary>endpoint ที่เกี่ยวข้อง · ${(ep.read?.length ?? 0) + (ep.write?.length ?? 0)}</summary>${list('อ่าน (เร็วขึ้นเมื่อ cache)', ep.read)}${list('เขียน (ต้องลบ cache)', ep.write)}</details>` : '';
+  return imp || chg || eps ? `<div class="more">${imp}${chg}${eps}</div>` : '';
 }
 
 function group(g) {
