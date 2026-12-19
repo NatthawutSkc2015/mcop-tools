@@ -12,8 +12,12 @@ CANON = {p.lower(): p for p in PEOPLE}
 KEEP_DONE_DAYS = 100  # page only shows recent finished work; older done rows are dropped
 DT = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$")
 
-def iso(s):  # sheet times are Bangkok local
+def iso(s):  # sheet times are Bangkok local; impossible dates (2026-17-12) -> None, the page can't format them
     s = s.strip()
+    try:
+        datetime.datetime.strptime(s, "%Y-%m-%d %H:%M")
+    except ValueError:
+        return None
     return s.replace(" ", "T") + ":00+07:00" if DT.match(s) else None
 
 def owners(d):  # who is actually doing it; fall back to assignee

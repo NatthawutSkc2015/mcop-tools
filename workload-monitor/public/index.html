@@ -216,8 +216,9 @@ function when(ms,now){
 function blocker(t){
   const s=t.why||"",who=[...s.matchAll(/@([^\s@#]+)/g)].map(m=>m[1]),eta=(s.match(/#(\S+)/)||[])[1];
   const text=s.replace(/@[^\s@#]+|#\S+/g," ").replace(/\s+/g," ").trim();
-  const etaTxt=!eta?"":/^\d{4}-\d{2}-\d{2}$/.test(eta)?"คาดว่าได้ "+fDate.format(Date.parse(eta+"T12:00:00+07:00"))
-    :eta==="ไม่ทราบ"?"ยังไม่รู้ว่าจะได้เมื่อไหร่":"คาดว่าได้ "+eta;
+  // typo like #2026-17-12 parses to NaN -> show it as typed (formatting NaN throws and aborts render)
+  const ms=/^\d{4}-\d{2}-\d{2}$/.test(eta)?Date.parse(eta+"T12:00:00+07:00"):NaN;
+  const etaTxt=!eta?"":eta==="ไม่ทราบ"?"ยังไม่รู้ว่าจะได้เมื่อไหร่":"คาดว่าได้ "+(ms?fDate.format(ms):eta);
   const bits=[who.length&&"รอ "+who.join(", "),t.since&&"ติดตั้งแต่ "+t.since,etaTxt].filter(Boolean).map(esc).join(" · ");
   return `${text?esc(text):'<span class="none">ยังไม่ได้ใส่เหตุผลในชีต</span>'}${bits?`<small>${bits}</small>`:""}`;
 }
