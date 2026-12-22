@@ -39,6 +39,7 @@ if (( $# == 0 )); then
     app-pos.finance.user \
     web-manage.finance.admin \
     web-manage.finance.user \
+    web-manage.finance-it.admin \
     web-manage.membership.admin \
     web-manage.membership.user \
     web-member.membership.admin \
@@ -114,6 +115,7 @@ description_for() {
     web-manage.share-capital) system='ระบบทุนเรือนหุ้น (Share Capital)' ;;
     app-pos.finance) system='ระบบการเงิน POS (Finance POS)' ;;
     web-manage.finance) system='ระบบการเงิน Manage (Finance Manage)' ;;
+    web-manage.finance-it) system='ระบบการเงิน Manage (Finance IT Manage)' ;;
     web-manage.membership|web-member.membership) system='ระบบสมาชิก (Membership)' ;;
     web-hrm.welfare-employee) system='ระบบสวัสดิการบุคลากร (Employee Welfare)' ;;
     web-hrm.personnel) system='ระบบบุคลากร (Personnel)' ;;
