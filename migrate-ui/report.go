@@ -370,5 +370,5 @@ func reportData(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	json.NewEncoder(w).Encode(map[string]any{"groups": groups})
+	json.NewEncoder(w).Encode(map[string]any{"groups": groups, "specRoot": filepath.ToSlash(specRoot())}) // specRoot: ให้ปุ่ม copy folder ได้ full path
 }

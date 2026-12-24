@@ -1,0 +1,42 @@
+{
+  "loan_term": {
+    "start_date": "2026-12-24",
+    "maturity_date": "2043-03-28",
+    "installment_count": 195,
+    "approved_principal": 500000.0,
+    "collection_start_date": "2027-01-28",
+    "period_payment_amount": 3900.0,
+    "final_installment_amount": 851.0
+  },
+  "member_no": "21757",
+  "deductions": {
+    "total": 500.0,
+    "other_fees": 0.0,
+    "rollover_fee": 0.0,
+    "share_purchase": 0.0,
+    "deposit_purchase": 0.0,
+    "insurance_premium": 500.0,
+    "old_debt_interest": 0.0,
+    "old_debt_principal": 0.0
+  },
+  "group_code": "02",
+  "group_name": "สามัญ",
+  "product_code": "ส",
+  "product_name": "เงินกู้สามัญ",
+  "application_id": "01a2a4ae-6b7a-7d75-8ee2-d9815be9f465",
+  "application_no": "70ส00011",
+  "disbursement_amount": {
+    "net_amount": 499500.0,
+    "gross_amount": 500000.0
+  },
+  "disbursement_channels": [
+    {
+      "seq_no": 1,
+      "is_primary": true,
+      "account_name": "",
+      "payment_method_code": "01",
+      "payment_method_name": "เงินสด"
+    }
+  ],
+  "disbursement_requested_date": "2026-12-24"
+}

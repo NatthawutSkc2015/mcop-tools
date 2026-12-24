@@ -50,7 +50,7 @@
   .pick:has(:focus-visible) { outline:2px solid var(--accent); outline-offset:2px; }
   .pick:has(:disabled) { opacity:.5; }
   .pick select { position:absolute; inset:0; width:100%; opacity:0; cursor:pointer; }
-  .path { position:relative; padding-right:84px; }
+  .path, .dir { position:relative; padding-right:84px; }
   .cp { position:absolute; top:6px; right:16px; }
   .task { margin-left:8px; }
   .cp, .task { padding:2px 8px; font-size:12px; color:var(--muted); background:var(--chip); border:1px solid var(--line); border-radius:6px; cursor:pointer; }
@@ -89,7 +89,7 @@
 </dialog>
 <script>
 const DOMS = ["Finance","Account","HRM","Welfare","Supply","Member","Event","Meeting","Notification","Sarabun","Investment","Other"];
-let data = [], dom = "", q = "";
+let data = [], dom = "", q = "", specRoot = "";
 
 function esc(s){ return (s||"").replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 
@@ -129,7 +129,7 @@ function render(){
       + [...Map.groupBy(items, it => it.dir)].map(([, its]) => `<tbody>`
           + its.map(it => `<tr><td><span class="m ${esc(it.method)}">${esc(it.method)}</span></td>`
               + `<td class="path" title="${esc(it.path)}">${esc(it.path)}<button type="button" class="cp" data-p="${esc(apiPath(it.path))}" aria-label="copy ${esc(apiPath(it.path))}">copy</button></td>`
-              + `<td class="dir">${esc(it.dir)}</td><td>${pick(g.icon, it)}${esc(it.base)}`
+              + `<td class="dir">${esc(it.dir)}<button type="button" class="cp" data-p="${esc(specRoot + "/" + it.dir.replaceAll(" > ", "/"))}" aria-label="copy folder ${esc(it.dir)}">copy</button></td><td>${pick(g.icon, it)}${esc(it.base)}`
               + (g.icon === "🚑" ? `<button type="button" class="task" data-f="${esc(it.file)}" title="สร้าง task ของเส้นนี้">สร้าง Task</button>` : "")
               + `</td></tr>`).join("")
           + `</tbody>`).join("")
@@ -158,7 +158,7 @@ async function load(){
   try {
     const r = await fetch("/api/report");
     if (!r.ok) throw new Error(await r.text());
-    data = (await r.json()).groups || [];
+    ({ groups: data = [], specRoot = "" } = await r.json());
     const total = data.reduce((s,g) => s + g.count, 0);
     render();
     setStatus(`โหลดสำเร็จ · ${total} เส้น · ${new Date().toLocaleTimeString("th-TH")}`, "ok");

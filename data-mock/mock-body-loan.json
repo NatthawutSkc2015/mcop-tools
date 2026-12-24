@@ -1,0 +1,24 @@
+{
+  "employee_id": "a6477d0a-ed58-409e-a03a-87fc95a2a87e",
+  "member_id": "a70fb2f1-fa00-422d-ba42-bb6fe2fc7c58",
+  "application_id": "03022fdf-a494-4a8e-8981-213eb0c3262f",
+  "application_no": "MOCK-LA-0001",
+  "product_code": "ส",
+  "group_code": "02",
+  "due_date": "2026-12-24",
+  "gross_amount": 200000.00,
+  "deductions": {
+    "rollover_fee": 100.00,
+    "insurance_premium": 1500.00,
+    "share_purchase": 2000.00,
+    "deposit_purchase": 0
+  },
+  "loan_rollover_contracts": [
+    { "contract_no": "ส6900002", "principal_amount": 100000.00, "interest_amount": 850.00 }
+  ],
+  "remark": "mock data: loan disbursement",
+  "files": [],
+  "preferred_payment_channels": [
+    { "seq_no": 1, "is_primary": true, "payment_method": "cash", "amount": 95550.00 }
+  ]
+}
