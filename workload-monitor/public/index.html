@@ -72,7 +72,8 @@ header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:cen
 .card.warm::before{background:var(--blk-solid)}
 .card .foot{font-size:.82rem;color:var(--muted);border-top:1px solid var(--line);padding-top:8px}
 
-.list{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+/* min-width:0: เป็น grid item ของ .wrap · ยอมให้ลูก (.tbl/.board) เลื่อนในตัวเองแทนที่จะยืดดันทั้งหน้าให้ล้น */
+.list{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);min-width:0}
 .list-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 16px;padding:14px 16px;border-bottom:1px solid var(--line)}
 /* equal-width person buttons: every column sizes to the widest name */
 .chips{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(5.5rem,1fr);gap:6px}
@@ -142,9 +143,10 @@ td.why{font-size:.84rem;min-width:240px;max-width:420px}
 .tip .rows{display:grid;grid-template-columns:1fr auto;gap:2px 16px}
 .tip b{color:var(--ink)}
 @media (max-width:700px){.wk:nth-child(odd) .x{visibility:hidden}}
-/* board view: one lane per status, same filters/sort as the table; scrolls sideways inside .tbl on narrow screens */
-.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);gap:12px;padding:16px;align-items:start}
-.lane{display:grid;gap:8px;align-content:start;padding:10px;border-radius:10px;background:var(--bg)}
+/* board view: one lane per status in a single row · เลนไม่พอจอ = เลื่อนขวาในบอร์ดเอง (ต้องมี min-width:0 ที่ .list ไม่งั้นดันทั้งหน้าล้น) · เลนน้อย 1fr ยืดเต็มกว้าง */
+.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(210px,1fr);gap:12px;padding:16px;overflow-x:auto;align-items:start}
+/* lane สูงไม่เกิน ~70% จอ · การ์ดเยอะ/ยาว = เลื่อนในเลนเอง ไม่กองยืดจนเบียด */
+.lane{display:grid;gap:8px;align-content:start;padding:10px;border-radius:10px;background:var(--bg);max-height:70vh;overflow-y:auto}
 .lane h3{display:flex;align-items:center;margin:0 0 2px;font-size:.88rem;font-weight:600}
 .lane h3 span{margin-left:auto;color:var(--muted);font-weight:400}
 .tk{display:grid;gap:6px;padding:10px 12px;border-radius:8px;background:var(--card);border:1px solid var(--line);font-size:.86rem}
@@ -155,6 +157,21 @@ td.why{font-size:.84rem;min-width:240px;max-width:420px}
 .tk .ft{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:.8rem;color:var(--ink-2)}
 .tk .ft .due{margin-left:auto;white-space:nowrap}
 .due.late{color:var(--late);font-weight:600}.due.today{color:var(--s3);font-weight:600}.due.blk{color:var(--blk);font-weight:600}
+/* จอโน้ตบุ๊ก ~13" (MacBook Air 1440/1470): กระชับระยะห่าง-ย่อหัวข้อ/ตัวเลข/กราฟ ไม่ให้แน่น */
+@media (min-width:701px) and (max-width:1480px){
+  body{font-size:14px}
+  .wrap{padding-block:18px 32px;gap:18px}
+  h1{font-size:1.3rem}
+  .summary b{font-size:1.35rem}
+  .card{padding:14px;gap:8px}
+  .card .name{font-size:1rem}
+  .card .n b{font-size:1.3rem}
+  .wk .area{height:140px}
+  /* board: เพิ่มที่หายใจในการ์ด/เลน ไม่ขยายความกว้างเลน (กันเกิด scroll แนวนอนเพิ่ม) */
+  .board{gap:14px}
+  .lane{gap:10px;padding:12px}
+  .tk{gap:8px;padding:12px}
+}
 </style>
 </head>
 <body>

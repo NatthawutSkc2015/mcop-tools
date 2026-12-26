@@ -171,6 +171,16 @@
   .d-miss { color: var(--muted); font-weight: 400; }
   .dlg-actions { display: flex; flex-direction: row-reverse; flex-wrap: wrap; gap: 10px; } /* ปุ่ม OK อยู่ก่อนใน DOM = ปุ่ม default ตอนกด Enter */
 
+  /* จอโน้ตบุ๊ก ~13" (MacBook Air 1440/1470): กระชับระยะห่าง-ย่อหัวข้อ/โลโก้ ไม่ให้แน่น */
+  @media (min-width: 561px) and (max-width: 1480px) {
+    body { font-size: 14px; }
+    main { padding: 16px 16px 32px; gap: 16px; }
+    h1 { font-size: 1.3rem; }
+    .logo { width: 40px; height: 40px; border-radius: 12px; }
+    .logo .ico { width: 20px; height: 20px; }
+    .card { padding: 18px; gap: 16px; }
+    #log { min-height: 220px; }
+  }
   @media (max-width: 560px) {
     main { padding-top: 24px; }
     .row, .row.svc { grid-template-columns: 1fr; }

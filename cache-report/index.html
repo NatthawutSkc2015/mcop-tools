@@ -58,6 +58,15 @@
   .note b { color:var(--fg); }
   .empty { padding:14px; color:var(--muted); }
   .err { color:#ff6b81; }
+  /* จอโน้ตบุ๊ก ~13" (MacBook Air 1440/1470): กระชับระยะห่าง-ย่อหัวข้อ ไม่ให้แน่น */
+  @media (min-width:761px) and (max-width:1480px) {
+    body { font-size:14px; }
+    main { padding:16px 16px 32px; gap:14px; }
+    h1 { font-size:1.3rem; } h2 { font-size:1.05rem; }
+    .lede { font-size:1rem; }
+    .group > header { padding:12px 14px; }
+    .row { padding:12px 14px; gap:16px; }
+  }
   @media (max-width:760px) {
     .row, .row.two { grid-template-columns:minmax(0,1fr); gap:10px; }
     .row.th { display:none; }

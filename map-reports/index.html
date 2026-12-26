@@ -44,6 +44,15 @@
   .m { font-weight:700; font-size:11px; padding:2px 6px; border-radius:5px; color:#fff; white-space:nowrap; }
   .GET{background:#2a78d6} .POST{background:#0ca30c} .PUT{background:#d98a00} .PATCH{background:#8a5300} .DELETE{background:#c62828}
   .empty { padding:14px; color:var(--muted); }
+  /* จอโน้ตบุ๊ก ~13" (MacBook Air 1440/1470): กระชับระยะห่าง-ย่อหัวข้อ · ตารางยังเลื่อนในการ์ดเหมือนเดิม */
+  @media (max-width:1480px) {
+    body { font-size:14px; }
+    main { padding:16px 16px 32px; gap:12px; }
+    h1 { font-size:1.3rem; }
+    .group > summary { padding:12px 14px; }
+    th, td { padding:7px 10px; }
+    table { font-size:13px; }
+  }
 </style>
 </head>
 <body>

@@ -153,6 +153,17 @@
   .node-wrap .icon.retry svg { width: 13px; height: 13px; }
   #wf .m-foot { justify-content: space-between; }
 
+  /* จอโน้ตบุ๊ก ~13" (MacBook Air 1440/1470): กระชับระยะห่าง-ย่อหัวข้อ/ตัวเลข ไม่ให้แน่น */
+  @media (min-width: 721px) and (max-width: 1480px) {
+    body { font-size: 14px; }
+    main { padding: 16px 16px 32px; }
+    h1 { font-size: 1.3rem; }
+    .bar, .toolbar { gap: 10px; }
+    .summary { gap: 10px; margin-bottom: 12px; }
+    .stat { min-height: 72px; padding: 12px; }
+    .stat strong { font-size: 22px; }
+    th, td { padding: 8px 10px; }
+  }
   @media (max-width: 720px) {
     .head { flex-direction: column; } .live { align-items: flex-start; }
     .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -66,6 +66,15 @@
   .acts button { height:36px; padding:0 14px; border:1px solid var(--line-strong); border-radius:8px; background:var(--chip); color:var(--fg); cursor:pointer; }
   .acts button:hover { border-color:var(--accent); color:var(--accent); }
   [hidden] { display:none !important; }
+  /* จอโน้ตบุ๊ก ~13" (MacBook Air 1440/1470): กระชับระยะห่าง-ย่อหัวข้อ ไม่ให้แน่น */
+  @media (max-width:1480px) {
+    body { font-size:14px; }
+    main { padding:16px 16px 32px; gap:12px; }
+    h1 { font-size:1.3rem; }
+    .group > summary { padding:12px 14px; }
+    th, td { padding:8px 12px; }
+    table { font-size:13px; }
+  }
 </style>
 </head>
 <body>
